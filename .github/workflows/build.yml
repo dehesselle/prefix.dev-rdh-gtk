@@ -16,6 +16,8 @@ jobs:
 
   build:
     runs-on: xcode-27
+    outputs:
+      packages: ${{ steps.build.outputs.count }}
     steps:
 
       - uses: actions/checkout@v7
@@ -34,10 +36,27 @@ jobs:
         with:
           pixi-version: v0.86.0
 
+      - name: Check build numbers
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [[ $BEFORE =~ ^0+$ ]]; then
+            echo "new branch, nothing to compare with"
+            exit 0
+          fi
+          git fetch --depth=1 origin "$BEFORE"
+          pixi run check-bump "$BEFORE"
+
       - name: Build packages
-        run: pixi run build --keep-build
+        id: build
+        run: |
+          pixi run build --keep-build
+          shopt -s nullglob
+          packages=(output/osx-arm64/*.conda)
+          echo "count=${#packages[@]}" >> "$GITHUB_OUTPUT"
 
       - name: Inspect packages
+        if: steps.build.outputs.count != '0'
         run: bash scripts/inspect.sh output/osx-arm64/*.conda
 
       - name: Upload packages
@@ -58,6 +77,7 @@ jobs:
 
   test:
     needs: build
+    if: needs.build.outputs.packages != '0'
     runs-on: macos-15
     steps:
 
@@ -80,3 +100,34 @@ jobs:
           for pkg in output/osx-arm64/*.conda; do
             pixi run test --package-file "$pkg"
           done
+
+  #------------------------------------------- publish to prefix.dev/rdh/gtk ---
+
+  publish:
+    needs: [build, test]
+    if: github.ref == 'refs/heads/master' && needs.build.outputs.packages != '0'
+    runs-on: macos-15
+    environment: prefix.dev
+    permissions:
+      contents: read
+      id-token: write   # trusted publishing and sigstore signing
+    steps:
+
+      - uses: actions/checkout@v7
+
+      - uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          pixi-version: v0.86.0
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: build
+          path: output
+
+      - name: Upload packages
+        run: >-
+          pixi run rattler-build upload prefix
+          --channel rdh/gtk
+          --generate-attestation
+          --skip-existing
+          output/osx-arm64/*.conda

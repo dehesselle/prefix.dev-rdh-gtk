@@ -5,6 +5,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 # Print channels, version numbers, link paths, weakly linked symbols.
+#
 # Usage:
 #     bash scripts/inspect.sh output/osx-arm64/*.conda
 

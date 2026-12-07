@@ -11,9 +11,13 @@ platforms = ["osx-arm64"]
 rattler-build = "==0.81.0"
 
 [tasks.build]
-cmd = "mkdir -p output && rattler-build build --recipe-dir recipes --channel file://$PIXI_PROJECT_ROOT/output --skip-existing=all"
+cmd = "mkdir -p output && rattler-build build --recipe-dir recipes --channel file://$PIXI_PROJECT_ROOT/output --channel https://prefix.dev/rdh/gtk --skip-existing=all"
+env = { PATH = "$CONDA_PREFIX/bin:/usr/bin:/bin:/usr/sbin:/sbin" }
+
+[tasks.check-bump]
+cmd = "bash scripts/check-bump.sh"
 env = { PATH = "$CONDA_PREFIX/bin:/usr/bin:/bin:/usr/sbin:/sbin" }
 
 [tasks.test]
-cmd = "rattler-build test --channel file://$PIXI_PROJECT_ROOT/output"
+cmd = "rattler-build test --channel file://$PIXI_PROJECT_ROOT/output --channel https://prefix.dev/rdh/gtk"
 env = { PATH = "$CONDA_PREFIX/bin:/usr/bin:/bin:/usr/sbin:/sbin" }

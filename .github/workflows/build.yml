@@ -11,6 +11,9 @@ permissions:
   contents: read
 
 jobs:
+
+  #---------------------------------------------- build on a current machine ---
+
   build:
     runs-on: xcode-27
     steps:
@@ -43,9 +46,37 @@ jobs:
         with:
           name: build
           path: |
+            output/*/repodata.json
             output/osx-arm64/*.conda
             output/bld/*/work/build_env.sh
             output/bld/*/work/config.log
             output/bld/*/work/conda_build.log
           if-no-files-found: warn
           retention-days: 7
+
+  #------------------------------------ test on the oldest available machine ---
+
+  test:
+    needs: build
+    runs-on: macos-15
+    steps:
+
+      - uses: actions/checkout@v7
+
+      - name: Show test environment
+        run: sw_vers
+
+      - uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          pixi-version: v0.86.0
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: build
+          path: output
+
+      - name: Test packages
+        run: |
+          for pkg in output/osx-arm64/*.conda; do
+            pixi run test --package-file "$pkg"
+          done

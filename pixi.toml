@@ -12,5 +12,8 @@ rattler-build = "==0.81.0"
 
 [tasks.build]
 cmd = "mkdir -p output && rattler-build build --recipe-dir recipes --channel file://$PIXI_PROJECT_ROOT/output --skip-existing=all"
-# ensure clean `$PATH`
+env = { PATH = "$CONDA_PREFIX/bin:/usr/bin:/bin:/usr/sbin:/sbin" }
+
+[tasks.test]
+cmd = "rattler-build test --channel file://$PIXI_PROJECT_ROOT/output"
 env = { PATH = "$CONDA_PREFIX/bin:/usr/bin:/bin:/usr/sbin:/sbin" }

@@ -1,0 +1,26 @@
+context:
+  version: "3.12.16"
+
+package:
+  name: python
+  version: ${{ version }}
+
+source:
+  url: https://www.python.org/ftp/python/${{ version }}/Python-${{ version }}.tar.xz
+  sha256: b5796915dc45ff745cfb4e990a7e7c93d6f546328a102ce31448d69ebc37575c
+
+build:
+  number: 0
+  script: build.sh
+
+tests:
+  - script:
+      - python --version
+      - python -c "import bz2, ctypes, decimal, pyexpat, readline, sqlite3, zlib"
+      - python -m pip --version
+
+about:
+  homepage: https://www.python.org/
+  summary: The Python programming language, built with Xcode against the macOS SDK (no lzma, ssl, tkinter yet)
+  license: Python-2.0
+  license_file: LICENSE

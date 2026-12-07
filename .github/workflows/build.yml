@@ -1,0 +1,47 @@
+name: build
+
+on:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: xcode-27
+    steps:
+
+      - uses: actions/checkout@v7
+
+      - name: Select Xcode 27.2
+        run: sudo xcode-select --switch /Applications/Xcode_27.2.app
+
+      - name: Show build environment
+        run: |
+          sw_vers
+          xcodebuild -version
+          xcrun --show-sdk-path
+          xcrun --show-sdk-version
+
+      - uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          pixi-version: v0.86.0
+
+      - name: Build packages
+        run: pixi run build --keep-build
+
+      - name: Inspect packages
+        run: bash scripts/inspect.sh output/osx-arm64/*.conda
+
+      - name: Upload packages
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: build
+          path: |
+            output/osx-arm64/*.conda
+            output/bld/*/work/build_env.sh
+            output/bld/*/work/config.log
+            output/bld/*/work/conda_build.log
+          if-no-files-found: warn
+          retention-days: 7

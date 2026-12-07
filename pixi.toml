@@ -1,0 +1,12 @@
+[workspace]
+name = "rdh-gtk"
+channels = ["conda-forge"] # only to install rattler-build
+platforms = ["osx-arm64"]
+
+[dependencies]
+rattler-build = "==0.81.0"
+
+[tasks.build]
+cmd = "mkdir -p output && rattler-build build --recipe-dir recipes --channel file://$PIXI_PROJECT_ROOT/output --skip-existing=all"
+# ensure clean `$PATH`
+env = { PATH = "$CONDA_PREFIX/bin:/usr/bin:/bin:/usr/sbin:/sbin" }

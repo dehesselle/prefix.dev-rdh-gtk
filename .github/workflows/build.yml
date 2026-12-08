@@ -56,12 +56,12 @@ jobs:
         run: |
           pixi run build --keep-build
           shopt -s nullglob
-          packages=(output/osx-arm64/*.conda)
+          packages=(output/*/*.conda)
           echo "count=${#packages[@]}" >> "$GITHUB_OUTPUT"
 
       - name: Inspect packages
         if: steps.build.outputs.count != '0'
-        run: bash scripts/inspect.sh output/osx-arm64/*.conda
+        run: bash scripts/inspect.sh output/*/*.conda
 
       - name: Upload packages
         if: always()
@@ -70,7 +70,7 @@ jobs:
           name: build
           path: |
             output/*/repodata.json
-            output/osx-arm64/*.conda
+            output/*/*.conda
             output/bld/*/work/build_env.sh
             output/bld/*/work/config.log
             output/bld/*/work/conda_build.log
@@ -101,7 +101,7 @@ jobs:
 
       - name: Test packages
         run: |
-          for pkg in output/osx-arm64/*.conda; do
+          for pkg in output/*/*.conda; do
             pixi run test --package-file "$pkg"
           done
 
@@ -134,4 +134,4 @@ jobs:
           --channel rdh/gtk
           --generate-attestation
           --skip-existing
-          output/osx-arm64/*.conda
+          output/*/*.conda

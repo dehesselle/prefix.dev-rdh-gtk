@@ -1,0 +1,28 @@
+# SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+context:
+  date: "2026-12-03"
+
+package:
+  name: ca-certificates
+  version: ${{ date | replace("-", ".") }}
+
+source:
+  url: https://curl.se/ca/cacert-${{ date }}.pem
+  sha256: e356a5219f234da64b8589947e3a6f1ed9fc0906358c8d354d804bf3c0ff2f12
+  file_name: cacert.pem
+
+build:
+  number: 0
+  noarch: generic
+  script:
+    # OpenSSL's default CA file is $OPENSSLDIR/cert.pem
+    - install -d "$PREFIX/ssl"
+    - install -m 644 cacert.pem "$PREFIX/ssl/cert.pem"
+
+about:
+  homepage: https://curl.se/docs/caextract.html
+  summary: Mozilla's CA certificates, as extracted by curl
+  license: MPL-2.0

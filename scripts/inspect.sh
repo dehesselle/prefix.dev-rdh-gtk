@@ -7,7 +7,7 @@
 # Print channels, version numbers, link paths, weakly linked symbols.
 #
 # Usage:
-#     bash scripts/inspect.sh output/osx-arm64/*.conda
+#     bash scripts/inspect.sh output/*/*.conda
 
 set -euo pipefail
 

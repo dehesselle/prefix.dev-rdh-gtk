@@ -1,0 +1,44 @@
+# SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+# zlib from macOS, system library and headers from SDK. This package
+# creates a pkg-config file pointing to them.
+
+context:
+  version: "1.2.11"  # version from macOS 11.0
+
+package:
+  name: zlib
+  version: ${{ version }}
+
+build:
+  number: 0
+  script:
+    - mkdir -p "$PREFIX/lib/pkgconfig"
+    - |
+      cat > "$PREFIX/lib/pkgconfig/zlib.pc" <<EOF
+      Name: zlib
+      Description: zlib compression library, provided by macOS
+      Version: ${{ version }}
+      Libs: -lz
+      Cflags:
+      EOF
+
+requirements:
+  run_exports:
+    - ${{ pin_subpackage('zlib', upper_bound='x') }}
+
+tests:
+  - requirements:
+      run:
+        - pkgconf
+    script:
+      - test "$(pkg-config --modversion zlib)" = "${{ version }}"
+      - printf '#include <zlib.h>\nint main(void) { return zlibVersion() == 0; }\n' > test.c
+      - cc test.c $(pkg-config --cflags --libs zlib) -o test
+      - ./test
+
+about:
+  summary: zlib compression library (macOS system)
+  license: GPL-2.0-or-later

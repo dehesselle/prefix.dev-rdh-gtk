@@ -1,0 +1,39 @@
+# SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+context:
+  version: "3.5.10"
+
+package:
+  name: openssl
+  version: ${{ version }}
+
+source:
+  url: https://github.com/openssl/openssl/releases/download/openssl-${{ version }}/openssl-${{ version }}.tar.gz
+  sha256: 809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03
+
+build:
+  number: 0
+  script: build.sh
+
+requirements:
+  build:
+    - ${{ compiler('c') }}
+    - ${{ stdlib('c') }}
+  run:
+    # OPENSSLDIR/cert.pem
+    - ca-certificates
+  run_exports:
+    - ${{ pin_subpackage('openssl', upper_bound='x') }}
+
+tests:
+  - script:
+      # read a certificate from the compiled-in OPENSSLDIR
+      - openssl x509 -in "$(openssl version -d | cut -d'"' -f2)/cert.pem" -noout -subject
+
+about:
+  homepage: https://www.openssl.org/
+  summary: TLS/SSL and crypto library
+  license: Apache-2.0
+  license_file: LICENSE.txt

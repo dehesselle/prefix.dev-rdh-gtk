@@ -21,6 +21,8 @@ jobs:
     steps:
 
       - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0   # check-bump diffs against earlier commits
 
       - name: Select Xcode 27.2
         run: sudo xcode-select --switch /Applications/Xcode_27.2.app
@@ -40,12 +42,14 @@ jobs:
         env:
           BEFORE: ${{ github.event.before }}
         run: |
-          if [[ $BEFORE =~ ^0+$ ]]; then
-            echo "new branch, nothing to compare with"
-            exit 0
+          if [ "$GITHUB_REF" = refs/heads/master ]; then
+            base=$BEFORE
+          else
+            # special handling for non-master branches
+            base=$(git merge-base origin/master HEAD)
           fi
-          git fetch --depth=1 origin "$BEFORE"
-          pixi run check-bump "$BEFORE"
+          pixi run build --render-only > "$RUNNER_TEMP/render.json"
+          pixi run check-bump "$base" "$RUNNER_TEMP/render.json"
 
       - name: Build packages
         id: build

@@ -5,48 +5,49 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 # The TL;DR: make sure a version- or build-bump wasn't forgotten.
-# When a recipe was changed, it must result in a different name-version-build combo
-# compared to its previous version. Otherwise we break the promise of our package
-# versioning.
+# When a recipe for a published package was changed, it must result in a
+# different name-version-build combo compared to its previous version.
+# Otherwise we break the promise of our package versioning.
 #
 # Usage:
-#     pixi run check-bump <commit>
+#     pixi run build --render-only > render.json
+#     pixi run check-bump <commit> render.json
 
 set -euo pipefail
 
-# print one "name-version-build" per package of a recipe
+# print one "name-version-build" per package of a render (JSON on stdin)
 function packages
 {
-  rattler-build build --render-only --variant-config variants.yaml --recipe "$1" |
-    jq -r '.[].recipe | "\(.package.name)-\(.package.version)-\(.build.string)"' |
-    sort
+  jq -r '.[].recipe | "\(.package.name)-\(.package.version)-\(.build.string)"'
 }
 
 function main
 {
-  local base=$1
-  local old recipe current previous failed=0
+  local git_ref=$1
+  local json_file=$2
 
-  # the recipes as they were at <commit>
-  old=$(mktemp -d)
-  git archive "$base" recipes | tar -x -C "$old"
+  local building recipes recipe recipe_packages package failed=0
 
-  for recipe in $(git diff --name-only "$base" -- recipes | cut -d/ -f2 | sort -u); do
-    # check if both current and old recipes exist
-    if [ -d "recipes/$recipe" ] && [ -d "$old/recipes/$recipe" ]; then
-      # check if they have the same name-version-build
-      current=$(packages "recipes/$recipe")
-      previous=$(packages "$old/recipes/$recipe")
-      if [ "$current" = "$previous" ]; then
-        echo "recipes/$recipe changed, but version and build number did not:"
-        echo "$current"
+  building=$(packages < "$json_file")
+  recipes=$(git diff --name-only "$git_ref" HEAD -- recipes | cut -d/ -f2 | sort -u)
+
+  for recipe in $recipes; do
+    if [ ! -d "recipes/$recipe" ]; then
+      continue # recipe removed
+    fi
+    # render without channels to get all of the recipe's packages
+    recipe_packages=$(
+      rattler-build build --render-only --variant-config variants.yaml --recipe "recipes/$recipe" | packages
+    )
+    for package in $recipe_packages; do
+      if ! grep -qxF "$package" <<< "$building"; then
+        echo "recipes/$recipe changed, but $package is already in the channel: bump the version or build number"
         failed=1
       fi
-    fi
+    done
   done
 
-  rm -rf "$old"
   return $failed
 }
 
-main "$@"
+main "$1" "$2"

@@ -1,0 +1,37 @@
+# SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+context:
+  version: "1.13.2"
+
+package:
+  name: ninja
+  version: ${{ version }}
+
+source:
+  url: https://github.com/ninja-build/ninja/archive/refs/tags/v${{ version }}.tar.gz
+  sha256: 974d6b2f4eeefa25625d34da3cb36bdcebe7fbce40f4c16ac0835fd1c0cbae17
+
+build:
+  number: 0
+  script:
+    - python configure.py --bootstrap
+    - install -d "$PREFIX/bin"
+    - install -m 755 ninja "$PREFIX/bin/ninja"
+
+requirements:
+  build:
+    - ${{ compiler('cxx') }}
+    - ${{ stdlib('c') }}
+    - python
+
+tests:
+  - script:
+      - ninja --version
+
+about:
+  homepage: https://ninja-build.org/
+  summary: A small build system with a focus on speed
+  license: Apache-2.0
+  license_file: COPYING

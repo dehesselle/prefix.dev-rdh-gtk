@@ -1,0 +1,45 @@
+# SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+context:
+  version: "3.0.11"
+
+package:
+  name: pkgconf
+  version: ${{ version }}
+
+source:
+  url: https://distfiles.ariadne.space/pkgconf/pkgconf-${{ version }}.tar.xz
+  sha256: d0cd841bc8e55b9da888106c00dc256d05b7d1d8e5a46f4be4eb4c5125bd2dc4
+
+build:
+  number: 0
+  script:
+    # --with-system-libdir
+    # --with-system-includedir
+    #       pkgconf leaves out -L and -I for its system directories. Within our pixi
+    #       environment, pkgconf treats that as system location, which is not what
+    #       we want. So we have to manually set the system location so we retain
+    #       proper prefix paths for our environment.
+    - ./configure --prefix="$PREFIX" --disable-static --with-system-libdir=/usr/lib --with-system-includedir=/usr/include
+    - make -j"$CPU_COUNT"
+    - make install
+    # backward compatibility with the old `pkg-config`
+    - ln -s pkgconf "$PREFIX/bin/pkg-config"
+
+requirements:
+  build:
+    - ${{ compiler('c') }}
+    - ${{ stdlib('c') }}
+
+tests:
+  - script:
+      - pkgconf --version
+      - pkg-config --version
+
+about:
+  homepage: https://github.com/pkgconf/pkgconf
+  summary: Package compiler and linker metadata toolkit, also installed as pkg-config
+  license: ISC
+  license_file: COPYING

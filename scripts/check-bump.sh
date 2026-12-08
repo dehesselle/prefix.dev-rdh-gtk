@@ -17,7 +17,7 @@ set -euo pipefail
 # print one "name-version-build" per package of a recipe
 function packages
 {
-  rattler-build build --render-only --recipe "$1" |
+  rattler-build build --render-only --variant-config variants.yaml --recipe "$1" |
     jq -r '.[].recipe | "\(.package.name)-\(.package.version)-\(.build.string)"' |
     sort
 }

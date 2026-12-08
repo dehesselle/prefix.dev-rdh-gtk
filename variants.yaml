@@ -1,0 +1,15 @@
+# SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+# compiler('c') and compiler('cxx') resolve to xcode_osx-arm64
+c_compiler:
+  - xcode
+cxx_compiler:
+  - xcode
+
+# stdlib('c') resolves to macos-target_osx-arm64 <c_stdlib_version>
+c_stdlib:
+  - macos-target
+c_stdlib_version:
+  - "11.0"

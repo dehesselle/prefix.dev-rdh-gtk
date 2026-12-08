@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+context:
+  version: ${{ c_stdlib_version }}
+
+package:
+  name: macos-target_${{ target_platform }}
+  version: ${{ version }}
+
+build:
+  number: 0
+  script:
+    - mkdir -p "$PREFIX/etc/conda/activate.d"
+    - echo 'export MACOSX_DEPLOYMENT_TARGET=${{ version }}' > "$PREFIX/etc/conda/activate.d/${PKG_NAME}_activate.sh"
+
+requirements:
+  run_exports:
+    strong:
+      - __osx >=${{ version }}
+
+tests:
+  - script:
+      - test "$MACOSX_DEPLOYMENT_TARGET" = "${{ version }}"
+
+about:
+  summary: Set the macOS deployment target
+  description: |
+    Activation-only package, resolved from stdlib('c').
+    Sets MACOSX_DEPLOYMENT_TARGET for every package built with it.
+  license: GPL-2.0-or-later

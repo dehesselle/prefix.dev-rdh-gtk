@@ -17,6 +17,11 @@ build:
   number: 0
   script: build.sh
 
+requirements:
+  build:
+    - ${{ compiler('c') }}
+    - ${{ stdlib('c') }}
+
 tests:
   - script:
       - python --version

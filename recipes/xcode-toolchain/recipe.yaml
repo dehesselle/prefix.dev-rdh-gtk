@@ -1,0 +1,27 @@
+# SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+context:
+  version: "0.1.0"
+
+package:
+  name: xcode_${{ target_platform }}
+  version: ${{ version }}
+
+build:
+  number: 0
+  script:
+    - mkdir -p "$PREFIX/etc/conda/activate.d"
+    - cp "$RECIPE_DIR/activate.sh" "$PREFIX/etc/conda/activate.d/${PKG_NAME}_activate.sh"
+
+tests:
+  - script:
+      - "[[ $LDFLAGS == *-headerpad_max_install_names* ]]"
+
+about:
+  summary: Build flags for Xcode's clang
+  description: |
+    Build flags, resolved from compiler('c') and compiler('cxx'):
+    CFLAGS, CXXFLAGS, OBJCFLAGS, OBJCXXFLAGS, CPPFLAGS and LDFLAGS.
+  license: GPL-2.0-or-later

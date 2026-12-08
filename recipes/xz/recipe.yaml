@@ -1,0 +1,41 @@
+# SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+context:
+  version: "5.8.5"
+
+package:
+  name: xz
+  version: ${{ version }}
+
+source:
+  url: https://github.com/tukaani-project/xz/releases/download/v${{ version }}/xz-${{ version }}.tar.xz
+  sha256: 753b33d20371fc0765e202763ef7771000b255fcb0b73951cf8c2baa86be47d2
+
+build:
+  number: 0
+  script:
+    - ./configure --prefix="$PREFIX" --disable-static
+    - make -j"$CPU_COUNT"
+    - make install
+
+requirements:
+  build:
+    - ${{ compiler('c') }}
+    - ${{ stdlib('c') }}
+  run_exports:
+    - ${{ pin_subpackage('xz', upper_bound='x') }}
+
+tests:
+  - script:
+      - test "$(echo hello | xz | xz -d)" = hello
+
+about:
+  homepage: https://tukaani.org/xz/
+  summary: Data compression with the LZMA algorithm (liblzma and the xz tools)
+  license: 0BSD AND GPL-2.0-or-later
+  license_file:
+    - COPYING
+    - COPYING.0BSD
+    - COPYING.GPLv2

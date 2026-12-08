@@ -6,11 +6,16 @@
 
 set -euxo pipefail
 
-# TODO: _lzma, _ssl, _tkinter
+# _tkinter is not being built for now
 
-# disable pipe2 and dup3 to fix building with Xcode 27
-# https://github.com/python/cpython/issues/153711
+# --with-openssl
+#       Otherwise `configure` looks in other places for OpenSSL.
+# ac_cv_func_pipe2=no
+# ac_cv_func_dup3=no
+#       disable SDK 27 features fix building with Xcode 27
+#       https://github.com/python/cpython/issues/153711
 ./configure --prefix="$PREFIX" \
+  --with-openssl="$PREFIX" \
   ac_cv_func_pipe2=no \
   ac_cv_func_dup3=no \
   --with-ensurepip=install \

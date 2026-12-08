@@ -21,15 +21,18 @@ requirements:
   build:
     - ${{ compiler('c') }}
     - ${{ stdlib('c') }}
+  host:
+    - openssl
+    - xz
 
 tests:
   - script:
       - python --version
-      - python -c "import bz2, ctypes, decimal, pyexpat, readline, sqlite3, zlib"
+      - python -c "import bz2, ctypes, decimal, lzma, pyexpat, readline, sqlite3, ssl, zlib"
       - python -m pip --version
 
 about:
   homepage: https://www.python.org/
-  summary: The Python programming language, built with Xcode against the macOS SDK (no lzma, ssl, tkinter yet)
+  summary: The Python programming language. (no tkinter)
   license: Python-2.0
   license_file: LICENSE

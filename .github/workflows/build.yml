@@ -12,6 +12,17 @@ permissions:
 
 jobs:
 
+  #----------------------------------------------------- lint the repository ---
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+
+      - uses: actions/checkout@v7.0.1
+
+      - name: Check REUSE compliance
+        run: pipx run reuse==6.3.0 lint
+
   #---------------------------------------------- build on a current machine ---
 
   build:
@@ -108,7 +119,7 @@ jobs:
   #------------------------------------------- publish to prefix.dev/rdh/gtk ---
 
   publish:
-    needs: [build, test]
+    needs: [lint, build, test]
     if: github.ref == 'refs/heads/master' && needs.build.outputs.packages != '0'
     runs-on: macos-15
     environment: prefix.dev

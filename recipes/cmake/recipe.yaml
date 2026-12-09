@@ -1,0 +1,45 @@
+# SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+context:
+  version: "4.5.1"
+
+package:
+  name: cmake
+  version: ${{ version }}
+
+source:
+  url: https://github.com/Kitware/CMake/releases/download/v${{ version }}/cmake-${{ version }}.tar.gz
+  sha256: a79bf33cbe05686fdf79c2bbbcfe5e8e62ad16d3d540fa737cbedfeed41fb69e
+
+build:
+  number: 0
+  script:
+    # will use whatever curl it can find, eventually the system one
+    - ./bootstrap --prefix="$PREFIX" --parallel="$CPU_COUNT" -- -DBUILD_TESTING=OFF
+    - make -j"$CPU_COUNT"
+    - make install
+
+requirements:
+  build:
+    - ${{ compiler('c') }}
+    - ${{ compiler('cxx') }}
+    - ${{ stdlib('c') }}
+
+tests:
+  - script:
+      - cmake --version
+      # https through macOS's curl
+      - echo 'file(DOWNLOAD https://prefix.dev/ index.html TLS_VERIFY ON STATUS status)' > download.cmake
+      - echo 'list(GET status 0 code)' >> download.cmake
+      - echo 'if(NOT code EQUAL 0)' >> download.cmake
+      - echo '  message(FATAL_ERROR "${status}")' >> download.cmake
+      - echo 'endif()' >> download.cmake
+      - cmake -P download.cmake
+
+about:
+  homepage: https://cmake.org/
+  summary: Cross-platform build system generator
+  license: BSD-3-Clause
+  license_file: LICENSE.rst

@@ -1,0 +1,41 @@
+# SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+context:
+  version: "10.49"
+
+package:
+  name: pcre2
+  version: ${{ version }}
+
+source:
+  url: https://github.com/PCRE2Project/pcre2/releases/download/pcre2-${{ version }}/pcre2-${{ version }}.tar.bz2
+  sha256: 53c156e1ba416a20da8e65395daa132da0d80e76910424caca3fcdae7831d384
+
+build:
+  number: 0
+  script:
+    # not JIT on purpose to avoid entitlement requirements; this comes with
+    # a performance penalty for callers wanting JIT
+    - ./configure --prefix="$PREFIX" --disable-static
+    - make -j"$CPU_COUNT"
+    - make install
+
+requirements:
+  build:
+    - ${{ compiler('c') }}
+    - ${{ stdlib('c') }}
+  run_exports:
+    - ${{ pin_subpackage('pcre2', upper_bound='x') }}
+
+tests:
+  - script:
+      - test "$(pcre2-config --version)" = "${{ version }}"
+      - test "$(echo 'hello world' | pcre2grep -o 'w\w+')" = world
+
+about:
+  homepage: https://www.pcre.org/
+  summary: Perl-compatible regular expressions
+  license: BSD-3-Clause WITH PCRE2-exception
+  license_file: LICENCE.md

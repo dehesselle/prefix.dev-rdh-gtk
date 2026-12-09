@@ -68,7 +68,7 @@ function main
           # minos and sdk versions
           otool -l "$file" | awk "$BUILD_VERSION_AWK"
           # weakly imported symbols
-          nm -m "$file" | grep 'weak external' | grep -v __availability_version_check |
+          nm -m "$file" | grep '(undefined) weak external' | grep -v __availability_version_check |
             sed 's/^ *(undefined) weak external /  weak: /' || true
         done
     )

@@ -1,0 +1,40 @@
+# SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+context:
+  version: "84.2.1"
+
+package:
+  name: setuptools
+  version: ${{ version }}
+
+source:
+  url: https://files.pythonhosted.org/packages/ef/55/6dc6d6bb953bdfc52519a0059592c52b6e3b8ad51cf8256dffceb55b0610/setuptools-${{ version }}-py3-none-any.whl
+  sha256: ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2
+
+build:
+  number: 0
+  noarch: python
+  script:
+    # --no-deps
+    # --no-index
+    #       never ask PyPI for anything
+    - python -m pip install setuptools-${{ version }}-py3-none-any.whl --no-deps --no-index
+
+requirements:
+  host:
+    - python
+  run:
+    - python >=3.10
+
+tests:
+  - script:
+      # Python >= 3.12 has no distutils; setuptools provides it
+      - python -c "import distutils; assert 'setuptools' in distutils.__file__"
+      - python -c "from distutils.unixccompiler import UnixCCompiler; from distutils.sysconfig import get_config_vars"
+
+about:
+  homepage: https://setuptools.pypa.io/
+  summary: Build Python packages; provides distutils on Python >=3.12
+  license: MIT

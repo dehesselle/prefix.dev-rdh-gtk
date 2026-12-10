@@ -1,0 +1,59 @@
+# SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+context:
+  version: "1.0"
+
+package:
+  name: gettext
+  version: ${{ version }}
+
+source:
+  url: https://ftp.gnu.org/gnu/gettext/gettext-${{ version }}.tar.xz
+  sha256: 71132a3fb71e68245b8f2ac4e9e97137d3e5c02f415636eb508ae607bc01add7
+
+build:
+  number: 0
+  script: build.sh
+
+requirements:
+  build:
+    - ${{ compiler('c') }}
+    - ${{ compiler('cxx') }}  # libasprintf is C++
+    - ${{ stdlib('c') }}
+  run_exports:
+    - ${{ pin_subpackage('gettext', upper_bound='x') }}
+
+tests:
+  - script:
+      - msgfmt --version
+      # libintl
+      - |
+        cat > test.c <<'EOT'
+        #include <libintl.h>
+        #include <string.h>
+        int main(void)
+        {
+          return strcmp(ngettext("file", "files", 2), "files") != 0;
+        }
+        EOT
+      - cc test.c -I"$PREFIX/include" -L"$PREFIX/lib" -Wl,-rpath,"$PREFIX/lib" -lintl -o test
+      - ./test
+      # conversion through macOS's iconv
+      - |
+        cat > test.po <<'EOT'
+        msgid ""
+        msgstr "Content-Type: text/plain; charset=UTF-8\n"
+
+        msgid "Gruss"
+        msgstr "Grüße"
+        EOT
+      - msgconv --to-code=ISO-8859-1 test.po -o test-latin1.po
+      - grep -q 'charset=ISO-8859-1' test-latin1.po
+
+about:
+  homepage: https://www.gnu.org/software/gettext/
+  summary: GNU gettext, with libintl and the msgfmt tools
+  license: LGPL-2.1-or-later AND GPL-3.0-or-later
+  license_file: COPYING

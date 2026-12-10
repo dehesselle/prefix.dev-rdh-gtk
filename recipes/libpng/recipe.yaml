@@ -1,0 +1,79 @@
+# SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+context:
+  version: "1.6.59"
+
+package:
+  name: libpng
+  version: ${{ version }}
+
+source:
+  url: https://download.sourceforge.net/libpng/libpng-${{ version }}.tar.xz
+  sha256: d80dd2a38a37f803cb9b6ac7b14bd6e74ddc3b654780a8380bdf93523fdb4389
+
+build:
+  number: 0
+  script:
+    - ./configure --prefix="$PREFIX" --disable-static
+    - make -j"$CPU_COUNT"
+    - make check -j"$CPU_COUNT"
+    - make install
+
+requirements:
+  build:
+    - ${{ compiler('c') }}
+    - ${{ stdlib('c') }}
+  host:
+    # libpng.pc has "Requires.private: zlib", which pkgconf resolves even
+    # without --static, so we provide it
+    - zlib
+  run_exports:
+    # the library is named after the minor series (libpng16), the ABI changes
+    # with it
+    - ${{ pin_subpackage('libpng', upper_bound='x.x') }}
+
+tests:
+  - requirements:
+      run:
+        - pkgconf
+    script:
+      - test "$(libpng-config --version)" = "${{ version }}"
+      - test "$(pkg-config --modversion libpng)" = "${{ version }}"
+      - |
+        cat > test.c <<'EOT'
+        #include <png.h>
+        #include <string.h>
+        int main(void)
+        {
+          /* write a one-pixel red image and read it back */
+          png_image image;
+          png_byte red[3] = { 0xff, 0x00, 0x00 };
+          png_byte back[3] = { 0 };
+          memset(&image, 0, sizeof image);
+          image.version = PNG_IMAGE_VERSION;
+          image.width = 1;
+          image.height = 1;
+          image.format = PNG_FORMAT_RGB;
+          if (!png_image_write_to_file(&image, "red.png", 0, red, 0, NULL))
+            return 1;
+          memset(&image, 0, sizeof image);
+          image.version = PNG_IMAGE_VERSION;
+          if (!png_image_begin_read_from_file(&image, "red.png"))
+            return 2;
+          image.format = PNG_FORMAT_RGB;
+          if (!png_image_finish_read(&image, NULL, back, 0, NULL))
+            return 3;
+          return memcmp(red, back, sizeof red) != 0;
+        }
+        EOT
+      - cc test.c $(pkg-config --cflags --libs libpng) -Wl,-rpath,"$PREFIX/lib" -o test
+      - ./test
+      - pngfix red.png
+
+about:
+  homepage: http://www.libpng.org/pub/png/libpng.html
+  summary: PNG reference library
+  license: libpng-2.0
+  license_file: LICENSE

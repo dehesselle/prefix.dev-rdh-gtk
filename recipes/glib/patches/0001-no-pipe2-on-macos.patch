@@ -1,0 +1,19 @@
+SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+
+SPDX-License-Identifier: GPL-2.0-or-later
+
+Do not use pipe2 on macOS
+
+glib does not have an availability check for pipe2. So we patch it
+not never use pipe2 at all.
+
+--- a/meson.build
++++ b/meson.build
+@@ -748,7 +748,6 @@
+   'memmem',
+   'mmap',
+   'newlocale',
+-  'pipe2',
+   'poll',
+   'prlimit',
+   'readlink',

@@ -1,0 +1,105 @@
+# SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+context:
+  version: "2.90.2"
+  major_minor: ${{ (version | split("."))[:2] | join(".") }}
+  gi_version: "1.86.0"  # gobject-introspection, see build.sh
+  gi_major_minor: ${{ (gi_version | split("."))[:2] | join(".") }}
+
+package:
+  name: glib
+  version: ${{ version }}
+
+source:
+  - url: https://download.gnome.org/sources/glib/${{ major_minor }}/glib-${{ version }}.tar.xz
+    sha256: edf473b4f5ee70a31d2410622ee605dc4a2c8c46dbc0ec53c9abbaf3960232fd
+    patches:
+      - patches/0001-no-pipe2-on-macos.patch
+  # only to build g-ir-scanner for glib's introspection data, see build.sh
+  - url: https://download.gnome.org/sources/gobject-introspection/${{ gi_major_minor }}/gobject-introspection-${{ gi_version }}.tar.xz
+    sha256: 920d1a3fcedeadc32acff95c2e203b319039dd4b4a08dd1a2dfd283d19c0b9ae
+    target_directory: gobject-introspection
+
+build:
+  number: 0
+  script: build.sh
+
+requirements:
+  build:
+    - ${{ compiler('c') }}
+    - ${{ stdlib('c') }}
+    - meson
+    - ninja
+    - pkgconf
+    - python
+    - gettext  # msgfmt, xgettext
+    - bison  # gobject-introspection
+    - setuptools  # gobject-introspection
+  host:
+    - gettext  # libintl
+    - libffi
+    - pcre2
+    - zlib
+  run_exports:
+    - ${{ pin_subpackage('glib', upper_bound='x') }}
+
+tests:
+  - requirements:
+      run:
+        - pkgconf
+    script:
+      - gio --version
+      - |
+        cat > test.c <<'EOT'
+        #include <gio/gio.h>
+        int main(void)
+        {
+          /* pcre2 */
+          if (!g_regex_match_simple("^w.+d$", "world", 0, 0))
+            return 1;
+          /* spawning a child process (the pipe2 path) */
+          gchar *out = NULL;
+          if (!g_spawn_command_line_sync("echo hello", &out, NULL, NULL, NULL))
+            return 2;
+          gboolean ok = g_str_equal(out, "hello\n");
+          g_free(out);
+          return !ok;
+        }
+        EOT
+      - cc test.c $(pkg-config --cflags --libs gio-2.0) -Wl,-rpath,"$PREFIX/lib" -o test
+      - ./test
+      # introspection data: load Gio, call GLib.get_home_dir through it
+      - |
+        cat > gi.c <<'EOT'
+        #include <girepository/girepository.h>
+        int main(void)
+        {
+          GError *error = NULL;
+          GIRepository *repo = gi_repository_new();
+          if (!gi_repository_require(repo, "Gio", "2.0", 0, &error))
+            {
+              g_printerr("%s\n", error->message);
+              return 1;
+            }
+          GIBaseInfo *info = gi_repository_find_by_name(repo, "GLib", "get_home_dir");
+          if (!info)
+            return 2;
+          GIArgument ret;
+          if (!gi_function_info_invoke(GI_FUNCTION_INFO(info), NULL, 0, NULL, 0, &ret, &error))
+            {
+              g_printerr("%s\n", error->message);
+              return 3;
+            }
+          return !g_str_equal(ret.v_string, g_get_home_dir());
+        }
+        EOT
+      - cc gi.c $(pkg-config --cflags --libs girepository-2.0) -Wl,-rpath,"$PREFIX/lib" -o gi
+      - ./gi
+
+about:
+  homepage: https://docs.gtk.org/glib/
+  summary: Low-level core library of GTK and GNOME
+  license: LGPL-2.1-or-later
+  license_file: COPYING

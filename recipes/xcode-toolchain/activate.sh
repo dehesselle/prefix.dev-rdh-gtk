@@ -32,4 +32,10 @@ export CPPFLAGS="-I${_xcode_prefix}/include"
 #       reserve space for rewriting install names
 export LDFLAGS="-L${_xcode_prefix}/lib -Wl,-rpath,${_xcode_prefix}/lib -Wl,-headerpad_max_install_names"
 
+# --buildtype=release
+#       meson's default is debug
+# --wrap-mode=nofallback
+#       fail on missing dependency
+export MESON_ARGS="--prefix=${_xcode_prefix} --buildtype=release --wrap-mode=nofallback"
+
 unset _xcode_prefix _xcode_flags

@@ -1,0 +1,77 @@
+# SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+context:
+  version: "0.46.4"
+
+package:
+  name: pixman
+  version: ${{ version }}
+
+source:
+  url: https://cairographics.org/releases/pixman-${{ version }}.tar.xz
+  sha256: a098c33924754ad43f981b740f6d576c70f9ed1006e12221b1845431ebce1239
+
+build:
+  number: 0
+  script:
+    # -Ddemos=disabled
+    #       built by default; the options gtk, libpng and openmp only matter
+    #       for the demos and the tests
+    - meson setup build $MESON_ARGS -Ddemos=disabled
+    - meson compile -C build
+    - meson test -C build --print-errorlogs
+    - meson install -C build
+
+requirements:
+  build:
+    - ${{ compiler('c') }}
+    - ${{ stdlib('c') }}
+    - meson
+    - ninja
+    - pkgconf
+  run_exports:
+    - ${{ pin_subpackage('pixman', upper_bound='x') }}
+
+tests:
+  - requirements:
+      run:
+        - pkgconf
+    script:
+      - test "$(pkg-config --modversion pixman-1)" = "${{ version }}"
+      - |
+        cat > test.c <<'EOT'
+        #include <pixman.h>
+        #include <stddef.h>
+        int main(void)
+        {
+          /* the library matches the headers */
+          if (pixman_version() != PIXMAN_VERSION)
+            return 1;
+          /* fill an image with opaque blue */
+          enum { SIZE = 64 };
+          static uint32_t bits[SIZE * SIZE];
+          pixman_image_t *dst = pixman_image_create_bits(
+            PIXMAN_a8r8g8b8, SIZE, SIZE, bits, SIZE * 4);
+          pixman_color_t blue = { 0, 0, 0xffff, 0xffff };
+          pixman_image_t *src = pixman_image_create_solid_fill(&blue);
+          pixman_image_composite32(PIXMAN_OP_SRC, src, NULL, dst,
+                                   0, 0, 0, 0, 0, 0, SIZE, SIZE);
+          pixman_image_unref(src);
+          pixman_image_unref(dst);
+          /* a8r8g8b8: alpha ff, red 00, green 00, blue ff */
+          for (int i = 0; i < SIZE * SIZE; i++)
+            if (bits[i] != 0xff0000ff)
+              return 2;
+          return 0;
+        }
+        EOT
+      - cc test.c $(pkg-config --cflags --libs pixman-1) -Wl,-rpath,"$PREFIX/lib" -o test
+      - ./test
+
+about:
+  homepage: https://pixman.org/
+  summary: Low-level pixel manipulation library
+  license: MIT
+  license_file: COPYING

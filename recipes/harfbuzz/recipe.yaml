@@ -1,0 +1,64 @@
+# SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+context:
+  version: "15.2.0"
+
+package:
+  name: harfbuzz
+  version: ${{ version }}
+
+source:
+  url: https://github.com/harfbuzz/harfbuzz/releases/download/${{ version }}/harfbuzz-${{ version }}.tar.xz
+  sha256: e2ec49090744383cdbe7df808c1cedaafba06a97be8dc4211fe546ba585f12cb
+
+build:
+  number: 0
+  script:
+    # Disable shape test "HarfBust puzzle font" which passes in upstream CI
+    # (macOS 26) and fails in our CI (macOS 27). The behavoir of CoreText
+    # has changed between OS versions.
+    - sed -i.orig "/'harfbust.tests',/d" test/shape/data/in-house/meson.build
+    # -Dcoretext=enabled
+    #       CoreText shaper and font functions (hb-coretext.h), required by
+    #       pango
+    # -Dintrospection=enabled
+    #       fail if g-ir-scanner isn't found instead of silently building
+    #       without introspection data
+    - meson setup build $MESON_ARGS -Dcoretext=enabled -Dglib=enabled -Dgobject=enabled -Dintrospection=enabled
+    - meson compile -C build
+    - meson test -C build --print-errorlogs
+    - meson install -C build
+
+requirements:
+  build:
+    - ${{ compiler('c') }}
+    - ${{ compiler('cxx') }}
+    - ${{ stdlib('c') }}
+    - meson
+    - ninja
+    - pkgconf
+  host:
+    - glib
+    - gobject-introspection
+  run_exports:
+    - ${{ pin_subpackage('harfbuzz', upper_bound='x') }}
+
+tests:
+  - requirements:
+      run:
+        - pkgconf
+    script:
+      - test "$(pkg-config --modversion harfbuzz)" = "${{ version }}"
+      - pkg-config --exists harfbuzz-subset harfbuzz-gobject
+      # shape a word with a system font, with HarfBuzz's own shaper and with
+      # CoreText; the output starts with the first glyph's name
+      - hb-shape --shapers=ot /System/Library/Fonts/Helvetica.ttc Hello | grep '^\[H='
+      - hb-shape --shapers=coretext --font-funcs=coretext /System/Library/Fonts/Helvetica.ttc Hello | grep '^\[H='
+
+about:
+  homepage: https://harfbuzz.github.io/
+  summary: Text shaping engine
+  license: MIT-Modern-Variant
+  license_file: COPYING

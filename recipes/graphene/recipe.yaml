@@ -1,0 +1,74 @@
+# SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+context:
+  version: "1.10.8"
+  major_minor: ${{ (version | split("."))[:2] | join(".") }}
+
+package:
+  name: graphene
+  version: ${{ version }}
+
+source:
+  url: https://download.gnome.org/sources/graphene/${{ major_minor }}/graphene-${{ version }}.tar.xz
+  sha256: a37bb0e78a419dcbeaa9c7027bcff52f5ec2367c25ec859da31dfde2928f279a
+
+build:
+  number: 0
+  script:
+    # -Dintrospection=enabled
+    #       fail if g-ir-scanner isn't found instead of silently building
+    #       without introspection data
+    # --force-fallback-for=mutest
+    #       the test suite needs mutest; use the copy bundled in the tarball
+    #       (built static, not installed)
+    # -Dinstalled_tests=false
+    #       don't install the test programs into the package
+    - meson setup build $MESON_ARGS -Dintrospection=enabled --force-fallback-for=mutest -Dinstalled_tests=false
+    - meson compile -C build
+    - meson test -C build --print-errorlogs
+    - meson install -C build
+
+requirements:
+  build:
+    - ${{ compiler('c') }}
+    - ${{ stdlib('c') }}
+    - meson
+    - ninja
+    - pkgconf
+  host:
+    - glib
+    - gobject-introspection
+  run_exports:
+    - ${{ pin_subpackage('graphene', upper_bound='x') }}
+
+tests:
+  - requirements:
+      run:
+        - pkgconf
+    script:
+      - test "$(pkg-config --modversion graphene-1.0)" = "${{ version }}"
+      - |
+        cat > test.c <<'EOT'
+        #include <graphene-gobject.h>
+        #include <math.h>
+        int main(void)
+        {
+          /* the 3-4-5 triangle */
+          graphene_vec2_t v;
+          graphene_vec2_init(&v, 3.f, 4.f);
+          if (fabsf(graphene_vec2_length(&v) - 5.f) > 0.001f)
+            return 1;
+          /* GObject types (gobject_types), required by GTK */
+          return graphene_point_get_type() == 0;
+        }
+        EOT
+      - cc test.c $(pkg-config --cflags --libs graphene-gobject-1.0) -Wl,-rpath,"$PREFIX/lib" -o test
+      - ./test
+
+about:
+  homepage: https://ebassi.github.io/graphene/
+  summary: Thin layer of types for graphic libraries
+  license: MIT
+  license_file: LICENSE.txt

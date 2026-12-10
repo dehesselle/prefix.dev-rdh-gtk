@@ -1,0 +1,57 @@
+# SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+# libffi from macOS, system library and headers from SDK. This package
+# creates a pkg-config file and forwarding headers pointing to them,
+# bridging `#include <ffi/ffi.h>` to `#include <ffi.h>`, which is where
+# upstream itself would install to.
+#
+# macOS 11: newer SDKs export five ffi_tramp_* functions that macOS 11
+# doesn't have and are internal-only in upstream libffi. They are unguarded,
+# so neither the compiler nor the weak-import check catches them. Only a
+# program written specifically for the libffi that macOS ships is in danger
+# of using them and potentially causing a crash.
+
+context:
+  version: "3.3"  # version from macOS 11.0
+
+package:
+  name: libffi
+  version: ${{ version }}
+
+build:
+  number: 0
+  script:
+    - mkdir -p "$PREFIX/include" "$PREFIX/lib/pkgconfig"
+    - printf '#include <ffi/ffi.h>\n' > "$PREFIX/include/ffi.h"
+    - printf '#include <ffi/ffitarget.h>\n' > "$PREFIX/include/ffitarget.h"
+    - |
+      cat > "$PREFIX/lib/pkgconfig/libffi.pc" <<EOF
+      prefix=$PREFIX
+      includedir=\${prefix}/include
+
+      Name: libffi
+      Description: Library supporting Foreign Function Interfaces, provided by macOS
+      Version: ${{ version }}
+      Libs: -lffi
+      Cflags: -I\${includedir}
+      EOF
+
+requirements:
+  run_exports:
+    - ${{ pin_subpackage('libffi', upper_bound='x') }}
+
+tests:
+  - requirements:
+      run:
+        - pkgconf
+    script:
+      - test "$(pkg-config --modversion libffi)" = "${{ version }}"
+      - printf '#include <ffi.h>\nint main(void) { ffi_cif cif; return ffi_prep_cif(&cif, FFI_DEFAULT_ABI, 0, &ffi_type_void, NULL) != FFI_OK; }\n' > test.c
+      - cc test.c $(pkg-config --cflags --libs libffi) -o test
+      - ./test
+
+about:
+  summary: Library supporting Foreign Function Interfaces (macOS system)
+  license: GPL-2.0-or-later

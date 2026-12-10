@@ -1,0 +1,107 @@
+# SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+context:
+  version: "1.18.6"
+
+package:
+  name: cairo
+  version: ${{ version }}
+
+source:
+  url: https://cairographics.org/releases/cairo-${{ version }}.tar.xz
+  sha256: 1c767308174337a74694da0f3ec069c271452163a1ef4540964c50c301f157d4
+
+build:
+  number: 0
+  script:
+    # -Dquartz=enabled
+    #       Quartz surfaces and fonts, required by GTK's macOS backend
+    # -Dglib=enabled
+    #       cairo-gobject, required by GTK
+    # -Dpng=enabled
+    #       PNG and SVG surfaces
+    # -Dzlib=enabled
+    #       PDF, PostScript and script surfaces
+    #       ("enabled" fails if a dependency is missing instead of silently
+    #       building without it)
+    # -Dtests=disabled
+    #       The test suite compares rendering against reference images and
+    #       doesn't pass for us, even if we run it like upstream does.
+    - meson setup build $MESON_ARGS -Dquartz=enabled -Dglib=enabled -Dpng=enabled -Dzlib=enabled -Dtests=disabled
+    - meson compile -C build
+    - meson install -C build
+
+requirements:
+  build:
+    - ${{ compiler('c') }}
+    - ${{ stdlib('c') }}
+    - meson
+    - ninja
+    - pkgconf
+  host:
+    - glib
+    - libpng
+    - pixman
+    - zlib
+  run_exports:
+    - ${{ pin_subpackage('cairo', upper_bound='x') }}
+
+tests:
+  - requirements:
+      run:
+        - pkgconf
+    script:
+      - test "$(pkg-config --modversion cairo)" = "${{ version }}"
+      - |
+        cat > test.c <<'EOT'
+        #include <cairo.h>
+        #include <cairo-gobject.h>
+        #include <cairo-pdf.h>
+        #include <cairo-quartz.h>
+
+        int main(void)
+        {
+          /* PNG (libpng) */
+          cairo_surface_t *surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 16, 16);
+          if (cairo_surface_write_to_png(surface, "test.png") != CAIRO_STATUS_SUCCESS)
+            return 1;
+          cairo_surface_destroy(surface);
+
+          /* text on a Quartz surface, through the Quartz font backend */
+          surface = cairo_quartz_surface_create(CAIRO_FORMAT_ARGB32, 64, 32);
+          cairo_t *cr = cairo_create(surface);
+          cairo_select_font_face(cr, "Helvetica", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
+          cairo_move_to(cr, 2, 24);
+          cairo_show_text(cr, "cairo");
+          if (cairo_status(cr) != CAIRO_STATUS_SUCCESS)
+            return 2;
+          if (cairo_scaled_font_get_type(cairo_get_scaled_font(cr)) != CAIRO_FONT_TYPE_QUARTZ)
+            return 3;
+          cairo_destroy(cr);
+          cairo_surface_destroy(surface);
+
+          /* PDF (zlib) */
+          surface = cairo_pdf_surface_create("test.pdf", 100, 100);
+          cairo_surface_finish(surface);
+          if (cairo_surface_status(surface) != CAIRO_STATUS_SUCCESS)
+            return 4;
+          cairo_surface_destroy(surface);
+
+          /* cairo-gobject (glib) */
+          return cairo_gobject_context_get_type() == 0;
+        }
+        EOT
+      - cc test.c $(pkg-config --cflags --libs cairo-quartz cairo-quartz-font cairo-png cairo-svg cairo-pdf cairo-ps cairo-script cairo-gobject) -Wl,-rpath,"$PREFIX/lib" -o test
+      - ./test
+      - head -c 5 test.pdf | grep -q '%PDF-'
+
+about:
+  homepage: https://cairographics.org/
+  summary: 2D graphics library
+  license: LGPL-2.1-only OR MPL-1.1
+  license_file:
+    - COPYING
+    - COPYING-LGPL-2.1
+    - COPYING-MPL-1.1

@@ -1,0 +1,4 @@
+The prefix.dev logo is a trademark of prefix.dev GmbH. All rights reserved.
+
+It is used here with permission to credit prefix.dev for their support of
+this project. It is not covered by the license of this repository.

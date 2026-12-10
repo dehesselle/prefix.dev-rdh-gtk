@@ -1,0 +1,68 @@
+# SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+context:
+  version: "1.5.10"
+  major_minor: ${{ (version | split("."))[:2] | join(".") }}
+
+package:
+  name: libepoxy
+  version: ${{ version }}
+
+source:
+  url: https://download.gnome.org/sources/libepoxy/${{ major_minor }}/libepoxy-${{ version }}.tar.xz
+  sha256: 072cda4b59dd098bba8c2363a6247299db1fa89411dc221c8b81b8ee8192e623
+
+build:
+  number: 0
+  script:
+    - meson setup build $MESON_ARGS
+    - meson compile -C build
+    - meson test -C build --print-errorlogs
+    - meson install -C build
+
+requirements:
+  build:
+    - ${{ compiler('c') }}
+    - ${{ stdlib('c') }}
+    - meson
+    - ninja
+    - pkgconf
+  run_exports:
+    - ${{ pin_subpackage('libepoxy', upper_bound='x') }}
+
+tests:
+  - requirements:
+      run:
+        - pkgconf
+    script:
+      - test "$(pkg-config --modversion epoxy)" = "${{ version }}"
+      - |
+        cat > test.c <<'EOT'
+        #include <epoxy/gl.h>
+        #include <OpenGL/OpenGL.h>
+        int main(void)
+        {
+          /* an OpenGL context without a window */
+          CGLPixelFormatAttribute attribs[] = {0};
+          CGLPixelFormatObj pix;
+          CGLContextObj ctx;
+          GLint npix;
+          if (CGLChoosePixelFormat(attribs, &pix, &npix) != kCGLNoError)
+            return 1;
+          if (CGLCreateContext(pix, NULL, &ctx) != kCGLNoError)
+            return 1;
+          CGLSetCurrentContext(ctx);
+          /* epoxy looks up glGetString and parses the version, e.g. 21 */
+          return epoxy_gl_version() < 10;
+        }
+        EOT
+      - cc test.c $(pkg-config --cflags --libs epoxy) -framework OpenGL -Wl,-rpath,"$PREFIX/lib" -o test
+      - ./test
+
+about:
+  homepage: https://github.com/anholt/libepoxy
+  summary: Library for handling OpenGL function pointer management
+  license: MIT
+  license_file: COPYING

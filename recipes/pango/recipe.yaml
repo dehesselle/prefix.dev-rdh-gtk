@@ -1,0 +1,76 @@
+# SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+context:
+  version: "1.59.0"
+  major_minor: ${{ (version | split("."))[:2] | join(".") }}
+
+package:
+  name: pango
+  version: ${{ version }}
+
+source:
+  url: https://download.gnome.org/sources/pango/${{ major_minor }}/pango-${{ version }}.tar.xz
+  sha256: 83e24a8cb7fa42c7a679789bd9793179c9f1777524f25e301b77efd7d1f2bbc0
+
+build:
+  number: 0
+  script:
+    # -Dintrospection=enabled
+    #       fail if g-ir-scanner isn't found instead of silently building
+    #       without introspection data
+    - meson setup build $MESON_ARGS -Dintrospection=enabled -Dbuild-examples=false
+    - meson compile -C build
+    - meson test -C build --print-errorlogs
+    - meson install -C build
+
+requirements:
+  build:
+    - ${{ compiler('c') }}
+    - ${{ stdlib('c') }}
+    - meson
+    - ninja
+    - pkgconf
+  host:
+    - cairo
+    - fribidi
+    - glib
+    - gobject-introspection
+    - harfbuzz
+  run_exports:
+    - ${{ pin_subpackage('pango', upper_bound='x') }}
+
+tests:
+  - requirements:
+      run:
+        - pkgconf
+    script:
+      - test "$(pkg-config --modversion pango)" = "${{ version }}"
+      - |
+        cat > test.c <<'EOT'
+        #include <pango/pangocairo.h>
+        int main(void)
+        {
+          cairo_surface_t *surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 100, 20);
+          cairo_t *cr = cairo_create(surface);
+          PangoLayout *layout = pango_cairo_create_layout(cr);
+          int width, height;
+          /* lay out and draw some text with the default system font */
+          pango_layout_set_text(layout, "Hello", -1);
+          pango_cairo_show_layout(cr, layout);
+          pango_layout_get_pixel_size(layout, &width, &height);
+          g_object_unref(layout);
+          cairo_destroy(cr);
+          cairo_surface_destroy(surface);
+          return width == 0 || height == 0;
+        }
+        EOT
+      - cc test.c $(pkg-config --cflags --libs pangocairo) -Wl,-rpath,"$PREFIX/lib" -o test
+      - ./test
+
+about:
+  homepage: https://www.gtk.org/docs/architecture/pango
+  summary: Text layout and rendering
+  license: LGPL-2.0-or-later
+  license_file: COPYING

@@ -1,0 +1,41 @@
+# SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+context:
+  version: "3.8.2"
+
+package:
+  name: bison
+  version: ${{ version }}
+
+source:
+  url: https://ftp.gnu.org/gnu/bison/bison-${{ version }}.tar.xz
+  sha256: 9bba0214ccf7f1079c5d59210045227bcf619519840ebfa80cd3849cff5a5bf2
+  patches:
+    - patches/0001-no-pipe2-on-macos.patch
+
+build:
+  number: 0
+  script:
+    - ./configure --prefix="$PREFIX"
+    - make -j"$CPU_COUNT"
+    - make install
+
+requirements:
+  build:
+    - ${{ compiler('c') }}
+    - ${{ stdlib('c') }}
+
+tests:
+  - script:
+      - bison --version
+      - bison --header -o calc.c "$PREFIX/share/doc/bison/examples/c/calc/calc.y"
+      - cc calc.c -o calc
+      - test "$(echo '1 + 2 * 3' | ./calc)" = 7
+
+about:
+  homepage: https://www.gnu.org/software/bison/
+  summary: GNU Bison, a parser generator
+  license: GPL-3.0-or-later
+  license_file: COPYING

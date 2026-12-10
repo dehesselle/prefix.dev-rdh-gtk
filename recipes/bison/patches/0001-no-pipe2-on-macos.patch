@@ -1,0 +1,20 @@
+SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+
+SPDX-License-Identifier: GPL-2.0-or-later
+
+Do not use pipe2 on macOS
+
+bison uses an older gnulib copy that does not have an availability check
+for pipe2. So we patch it to never use pipe2 at all.
+
+--- a/lib/pipe2.c
++++ b/lib/pipe2.c
+@@ -46,7 +46,7 @@
+   tmp[0] = fd[0];
+   tmp[1] = fd[1];
+
+-#if HAVE_PIPE2
++#if 0
+ # undef pipe2
+   /* Try the system call first, if it exists.  (We may be running with a glibc
+      that has the function but with an older kernel that lacks it.)  */

@@ -1,0 +1,48 @@
+# SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+context:
+  version: "1.0.18"
+
+package:
+  name: fribidi
+  version: ${{ version }}
+
+source:
+  url: https://github.com/fribidi/fribidi/releases/download/v${{ version }}/fribidi-${{ version }}.tar.xz
+  sha256: 1de5e8073d035388b71d0b2d452b1da1f8caeea8a7702997b401fe1b6250727f
+
+build:
+  number: 0
+  script:
+    - meson setup build $MESON_ARGS
+    - meson compile -C build
+    - meson test -C build --print-errorlogs
+    - meson install -C build
+
+requirements:
+  build:
+    - ${{ compiler('c') }}
+    - ${{ stdlib('c') }}
+    - meson
+    - ninja
+    - pkgconf
+  run_exports:
+    - ${{ pin_subpackage('fribidi', upper_bound='x') }}
+
+tests:
+  - requirements:
+      run:
+        - pkgconf
+    script:
+      - test "$(pkg-config --modversion fribidi)" = "${{ version }}"
+      # reorder a line for display; with the CapRTL charset, capital letters
+      # are right-to-left characters
+      - test "$(echo 'abc DEF' | fribidi --charset CapRTL --ltr --nopad)" = 'abc FED'
+
+about:
+  homepage: https://github.com/fribidi/fribidi
+  summary: Unicode Bidirectional Algorithm
+  license: LGPL-2.1-or-later
+  license_file: COPYING

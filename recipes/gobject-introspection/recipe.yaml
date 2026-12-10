@@ -1,0 +1,73 @@
+# SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+context:
+  version: "1.86.0"  # keep in sync with gi_version in recipes/glib
+  major_minor: ${{ (version | split("."))[:2] | join(".") }}
+
+package:
+  name: gobject-introspection
+  version: ${{ version }}
+
+source:
+  url: https://download.gnome.org/sources/gobject-introspection/${{ major_minor }}/gobject-introspection-${{ version }}.tar.xz
+  sha256: 920d1a3fcedeadc32acff95c2e203b319039dd4b4a08dd1a2dfd283d19c0b9ae
+  patches:
+    - patches/0001-no-test-ccompiler.patch
+    - patches/0002-no-test-sources-install.patch
+
+build:
+  number: 0
+  script: build.sh
+
+requirements:
+  build:
+    - ${{ compiler('c') }}
+    - ${{ stdlib('c') }}
+    - meson
+    - ninja
+    - pkgconf
+    - python
+    - bison
+  host:
+    - glib
+    - libffi
+    - python
+    - setuptools
+  run:
+    - ${{ pin_compatible('python', upper_bound='x.x') }}
+    - setuptools  # g-ir-scanner imports distutils
+
+tests:
+  - requirements:
+      run:
+        - pkgconf
+    script:
+      - g-ir-scanner --version
+      - g-ir-compiler --version
+      # scan a tiny library and compile its typelib
+      - |
+        cat > hello.h <<'EOT'
+        /**
+         * hello_answer:
+         *
+         * Returns: the answer
+         */
+        int hello_answer (void);
+        EOT
+      - printf '#include "hello.h"\nint hello_answer (void) { return 42; }\n' > hello.c
+      - cc -dynamiclib hello.c -install_name @rpath/libhello.dylib -o libhello.dylib
+      - g-ir-scanner --namespace=Hello --nsversion=1.0 --library=hello --library-path=. --c-include=hello.h --warn-all --output=Hello-1.0.gir hello.h hello.c
+      - grep -q 'c:identifier="hello_answer"' Hello-1.0.gir
+      - g-ir-compiler Hello-1.0.gir --output=Hello-1.0.typelib
+      - test -s Hello-1.0.typelib
+
+about:
+  homepage: https://gi.readthedocs.io/
+  summary: GObject Introspection, tools for generating introspection data
+  license: LGPL-2.0-or-later AND GPL-2.0-or-later AND MIT
+  license_file:
+    - COPYING
+    - COPYING.LGPL
+    - COPYING.GPL

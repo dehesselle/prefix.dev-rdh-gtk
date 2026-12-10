@@ -1,0 +1,21 @@
+SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+
+SPDX-License-Identifier: GPL-2.0-or-later
+
+Do not run test_ccompiler.py
+
+The test mocks distutils.ccompiler.CCompiler.spawn to catch the compiler
+commands. The distutils from current setuptools runs the preprocessor
+through its own call() instead of spawn(), so the mock is bypassed and the
+test tries to run its fake "my-preprocessor".
+
+--- a/tests/scanner/meson.build
++++ b/tests/scanner/meson.build
+@@ -5,7 +5,6 @@
+ endif
+ 
+ scanner_test_files = [
+-  'test_ccompiler.py',
+   'test_shlibs.py',
+   'test_sourcescanner.py',
+   'test_transformer.py',

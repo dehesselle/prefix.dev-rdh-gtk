@@ -1,0 +1,30 @@
+SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+
+SPDX-License-Identifier: GPL-2.0-or-later
+
+Do not install the test sources
+
+With tests enabled, gobject-introspection installs the sources of its test
+libraries (upstream: "for back compatibility") and the generated
+everything.c/.h to share/gobject-introspection-1.0/tests. We only run the
+tests at build time; they are not to appear in the package.
+
+--- a/tests/meson.build
++++ b/tests/meson.build
+@@ -50,7 +50,6 @@
+ 
+ test_install_dir = get_option('datadir') / 'gobject-introspection-1.0/tests'
+ 
+-install_data(installed_sources, install_dir: test_install_dir)
+ 
+ # Will be overridden to newly built one in common-case regular, non-cross
+ # build.
+@@ -76,7 +75,7 @@
+     '--include-last-in-header=sys/types.h',
+     '--include-last-in-header=time.h',
+   ] + everything_args,
+-  install: true,
++  install: false,
+   install_dir: test_install_dir,
+ )
+ 

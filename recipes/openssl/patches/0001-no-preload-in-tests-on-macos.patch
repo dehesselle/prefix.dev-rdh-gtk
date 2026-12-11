@@ -1,0 +1,25 @@
+SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+
+SPDX-License-Identifier: GPL-2.0-or-later
+
+Do not preload libcrypto and libssl in tests on macOS
+
+When `Configure` finds LDFLAGS containing `-rpath`, the test wrapper
+preloads the freshly built libraries with DYLD_INSERT_LIBRARIES. The
+variable is passed on to every process the tests start, and Apple's
+arm64e system binaries can't load our arm64 libraries. In 80-test_ca.t
+this makes CA.pl -newca create no CA key without reporting an error,
+and the later subtests fail.
+
+--- a/util/shlib_wrap.sh.in
++++ b/util/shlib_wrap.sh.in
+@@ -121,8 +121,7 @@
+ 	*)	LD_PRELOAD="$LIBCRYPTOSO $LIBSSLSO" ;;	# SunOS, Linux, ELF HP-UX
+ 	esac
+ 	_RLD_LIST="$LIBCRYPTOSO:$LIBSSLSO:DEFAULT"	# Tru64, o32 IRIX
+-	DYLD_INSERT_LIBRARIES="$LIBCRYPTOSO:$LIBSSLSO"	# MacOS X
+-	export LD_PRELOAD _RLD_LIST DYLD_INSERT_LIBRARIES
++	export LD_PRELOAD _RLD_LIST
+ fi
+ {- output_on() unless grep (/-rpath\b/, @{$config{LDFLAGS}}); ""; -}
+

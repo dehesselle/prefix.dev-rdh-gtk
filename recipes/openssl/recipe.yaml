@@ -12,9 +12,11 @@ package:
 source:
   url: https://github.com/openssl/openssl/releases/download/openssl-${{ version }}/openssl-${{ version }}.tar.gz
   sha256: 809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03
+  patches:
+    - patches/0001-no-preload-in-tests-on-macos.patch
 
 build:
-  number: 0
+  number: 1
   script: build.sh
 
 requirements:

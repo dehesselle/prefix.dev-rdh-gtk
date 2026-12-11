@@ -16,10 +16,13 @@ source:
     - patches/0001-no-pipe2-on-macos.patch
 
 build:
-  number: 0
+  number: 1
   script:
     - ./configure --prefix="$PREFIX"
     - make -j"$CPU_COUNT"
+    # TESTSUITEFLAGS=-j
+    #       Autotest suite has its own parallelization flag
+    - make check -j"$CPU_COUNT" TESTSUITEFLAGS="-j$CPU_COUNT"
     - make install
 
 requirements:

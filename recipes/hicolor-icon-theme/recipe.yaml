@@ -1,0 +1,43 @@
+# SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+context:
+  version: "0.18"
+
+package:
+  name: hicolor-icon-theme
+  version: ${{ version }}
+
+source:
+  url: https://icon-theme.freedesktop.org/releases/hicolor-icon-theme-${{ version }}.tar.xz
+  sha256: db0e50a80aa3bf64bb45cbca5cf9f75efd9348cf2ac690b907435238c3cf81d7
+
+build:
+  number: 0
+  noarch: generic
+  script:
+    # Most of the install is empty directories, which a package can't hold;
+    # what remains is index.theme and the pkg-config file. Applications
+    # create the directories when they install their icons.
+    - meson setup build --prefix="$PREFIX"
+    - meson install -C build
+
+requirements:
+  build:
+    - meson
+    - ninja
+
+tests:
+  - requirements:
+      run:
+        - pkgconf
+    script:
+      - test "$(pkg-config --modversion default-icon-theme)" = "${{ version }}"
+      - grep -x 'Name=Hicolor' "$PREFIX/share/icons/hicolor/index.theme"
+
+about:
+  homepage: https://www.freedesktop.org/wiki/Software/icon-theme/
+  summary: Fallback icon theme of the freedesktop.org icon theme specification
+  license: GPL-2.0-only
+  license_file: COPYING

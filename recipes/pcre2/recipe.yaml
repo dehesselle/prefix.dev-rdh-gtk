@@ -14,12 +14,13 @@ source:
   sha256: 53c156e1ba416a20da8e65395daa132da0d80e76910424caca3fcdae7831d384
 
 build:
-  number: 0
+  number: 1
   script:
     # not JIT on purpose to avoid entitlement requirements; this comes with
     # a performance penalty for callers wanting JIT
     - ./configure --prefix="$PREFIX" --disable-static
     - make -j"$CPU_COUNT"
+    - make check -j"$CPU_COUNT"
     - make install
 
 requirements:

@@ -1,0 +1,65 @@
+# SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+context:
+  version: "4.7.2"
+
+package:
+  name: libtiff
+  version: ${{ version }}
+
+source:
+  url: https://download.osgeo.org/libtiff/tiff-${{ version }}.tar.xz
+  sha256: 4996f0c4f93094719b1ca5c6279b20e588773ba8a247533e486416fb662ddb88
+
+build:
+  number: 0
+  script:
+    # CMake instead of autotools: upstream's macOS CI builds with CMake only
+    # -Dtiff-docs=OFF
+    #       without sphinx, it installs a prebuilt HTML manual (4.7 MB) and
+    #       man pages
+    # -Dtiff-opengl=OFF
+    #       otherwise the tiffgt viewer gets built, linked with the SDK's
+    #       deprecated GLUT framework
+    - cmake -S . -B build $CMAKE_ARGS -Dtiff-docs=OFF -Dtiff-opengl=OFF
+    - cmake --build build --parallel "$CPU_COUNT"
+    - ctest --test-dir build --parallel "$CPU_COUNT" --output-on-failure
+    - cmake --install build
+
+requirements:
+  build:
+    - ${{ compiler('c') }}
+    # the CMake project declares C++, and the C++ stream API (libtiffxx) is
+    # built by default
+    - ${{ compiler('cxx') }}
+    - ${{ stdlib('c') }}
+    - cmake
+  host:
+    - libjpeg-turbo
+    - zlib
+  run_exports:
+    # the library version (libtiff.6) is independent of the package version
+    # and changed within 4.x (4.5.0), so pin the minor series
+    - ${{ pin_subpackage('libtiff', upper_bound='x.x') }}
+
+tests:
+  - requirements:
+      run:
+        - pkgconf
+    script:
+      - test "$(pkg-config --modversion libtiff-4)" = "${{ version }}"
+      # convert a one-pixel image into TIFFs with JPEG and Deflate (zlib)
+      # compression and read them back
+      - printf 'P6\n1 1\n255\n\377\000\000' > red.ppm
+      - ppm2tiff -c jpeg red.ppm red-jpeg.tif
+      - "tiffinfo red-jpeg.tif | grep 'Compression Scheme: JPEG'"
+      - ppm2tiff -c zip red.ppm red-zip.tif
+      - "tiffinfo red-zip.tif | grep 'Compression Scheme: AdobeDeflate'"
+
+about:
+  homepage: https://libtiff.gitlab.io/libtiff/
+  summary: TIFF image library
+  license: libtiff
+  license_file: LICENSE.md

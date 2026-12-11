@@ -38,4 +38,14 @@ export LDFLAGS="-L${_xcode_prefix}/lib -Wl,-rpath,${_xcode_prefix}/lib -Wl,-head
 #       fail on missing dependency
 export MESON_ARGS="--prefix=${_xcode_prefix} --buildtype=release --wrap-mode=nofallback"
 
+# -DCMAKE_INSTALL_PREFIX
+#       CMake's default is /usr/local
+# -DCMAKE_PREFIX_PATH
+#       search the environment before the SDK, otherwise CMake prefers
+#       SDK libraries, even private ones without headers (liblzma)
+# -DCMAKE_IGNORE_PREFIX_PATH=/opt/homebrew
+#       CMake always searches Homebrew on macOS (Platform/Darwin.cmake),
+#       even if it's not on PATH
+export CMAKE_ARGS="-DCMAKE_INSTALL_PREFIX=${_xcode_prefix} -DCMAKE_PREFIX_PATH=${_xcode_prefix} -DCMAKE_IGNORE_PREFIX_PATH=/opt/homebrew"
+
 unset _xcode_prefix _xcode_flags

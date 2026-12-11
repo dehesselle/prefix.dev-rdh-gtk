@@ -1,0 +1,103 @@
+# SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+context:
+  version: "2.44.8"
+  major_minor: ${{ (version | split("."))[:2] | join(".") }}
+
+package:
+  name: gdk-pixbuf
+  version: ${{ version }}
+
+source:
+  url: https://download.gnome.org/sources/gdk-pixbuf/${{ major_minor }}/gdk-pixbuf-${{ version }}.tar.xz
+  sha256: 919f529512961a12e81cd4b4b466a48c3933469e7f9a310c6513cd4fb252ba3c
+  patches:
+    - patches/0001-anonymous-mapping-in-readonly-test.patch
+    - patches/0002-skip-crasher-png-on-macos.patch
+
+build:
+  number: 0
+  script:
+    # -Dpng=enabled -Djpeg=enabled -Dtiff=enabled
+    #       fail if a library isn't found instead of silently building
+    #       without its loader
+    # -Dglycin=disabled
+    #       classic loaders: on macOS, glycin has no sandbox and only its
+    #       image-rs loader; if glycin were found, it would replace the
+    #       png, jpeg, tiff and gif loaders
+    # -Dbuiltin_loaders=all
+    #       build the loaders into the library, so there are no loader
+    #       modules to find at run time
+    # -Dintrospection=enabled
+    #       fail if g-ir-scanner isn't found instead of silently building
+    #       without introspection data
+    # -Dman=false
+    #       the default fails without rst2man (docutils)
+    # -Dinstalled_tests=false
+    #       the suite runs at build time, don't install it
+    # -Dthumbnailer=disabled
+    #       for freedesktop file managers; neither Finder nor GTK runs it
+    - meson setup build $MESON_ARGS -Dpng=enabled -Djpeg=enabled -Dtiff=enabled -Dglycin=disabled -Dbuiltin_loaders=all -Dintrospection=enabled -Dman=false -Dinstalled_tests=false -Dthumbnailer=disabled
+    - meson compile -C build
+    - meson test -C build --print-errorlogs
+    - meson install -C build
+
+requirements:
+  build:
+    - ${{ compiler('c') }}
+    - ${{ stdlib('c') }}
+    - meson
+    - ninja
+    - pkgconf
+    - gettext  # msgfmt
+  host:
+    - gettext  # libintl
+    - glib
+    - gobject-introspection
+    - libjpeg-turbo
+    - libpng
+    - libtiff
+  run_exports:
+    - ${{ pin_subpackage('gdk-pixbuf', upper_bound='x') }}
+
+tests:
+  - requirements:
+      run:
+        - pkgconf
+    script:
+      - test "$(pkg-config --modversion gdk-pixbuf-2.0)" = "${{ version }}"
+      - |
+        cat > test.c <<'EOT'
+        #include <gdk-pixbuf/gdk-pixbuf.h>
+        int main(void)
+        {
+          /* save a one-pixel red image with each built-in loader that
+             depends on a library, and load it back */
+          const char *formats[] = { "png", "jpeg", "tiff" };
+          GdkPixbuf *red = gdk_pixbuf_new(GDK_COLORSPACE_RGB, FALSE, 8, 1, 1);
+          gdk_pixbuf_fill(red, 0xff0000ff);
+          for (int i = 0; i < 3; i++) {
+            GError *error = NULL;
+            char *file = g_strconcat("red.", formats[i], NULL);
+            if (!gdk_pixbuf_save(red, file, formats[i], &error, NULL))
+              g_error("saving %s: %s", file, error->message);
+            GdkPixbuf *back = gdk_pixbuf_new_from_file(file, &error);
+            if (back == NULL)
+              g_error("loading %s: %s", file, error->message);
+            g_object_unref(back);
+            g_free(file);
+          }
+          g_object_unref(red);
+          return 0;
+        }
+        EOT
+      - cc test.c $(pkg-config --cflags --libs gdk-pixbuf-2.0) -Wl,-rpath,"$PREFIX/lib" -o test
+      - ./test
+
+about:
+  homepage: https://gitlab.gnome.org/GNOME/gdk-pixbuf
+  summary: Image loading library
+  license: LGPL-2.1-or-later
+  license_file: COPYING

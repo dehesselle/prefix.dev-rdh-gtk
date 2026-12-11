@@ -1,0 +1,47 @@
+SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+
+SPDX-License-Identifier: GPL-2.0-or-later
+
+Use an anonymous mapping in pixbuf-readonly-to-mutable
+
+The test maps /dev/zero to get page-aligned memory it can make
+read-only. macOS doesn't support mmap() on /dev/zero (ENODEV), the test
+doesn't check for MAP_FAILED and crashes in the following memcpy().
+MAP_ANON gives the same zeroed memory on macOS and Linux. The build's
+-D_POSIX_C_SOURCE hides MAP_ANON on macOS, _DARWIN_C_SOURCE brings it
+back.
+
+--- a/tests/pixbuf-readonly-to-mutable.c
++++ b/tests/pixbuf-readonly-to-mutable.c
+@@ -17,6 +17,7 @@
+  * along with this program; if not, see <http://www.gnu.org/licenses/>.
+  */
+ 
++#define _DARWIN_C_SOURCE /* MAP_ANON */
+ #include "gdk-pixbuf/gdk-pixbuf.h"
+ #include "test-common.h"
+ #include <errno.h>
+@@ -65,7 +66,6 @@
+     int pagesize;
+     int pages;
+     int r;
+-    int zero_fd;
+     gsize pixlen;
+ 
+     pagesize = sysconf (_SC_PAGESIZE);
+@@ -76,14 +76,11 @@
+ 
+     buf = g_new0 (MappedBuf, 1);
+     buf->len = pages * pagesize;
+-    zero_fd = open("/dev/zero", O_RDWR);
+-    g_assert(zero_fd != -1);
+     saved_errno = errno;
+     errno = 0;
+-    buf->buf = mmap (NULL, buf->len, PROT_READ | PROT_WRITE, MAP_PRIVATE, zero_fd, 0);
++    buf->buf = mmap (NULL, buf->len, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
+     g_assert_true (errno >= 0);
+     errno = saved_errno;
+-    close(zero_fd);
+ 
+     memcpy (buf->buf, gdk_pixbuf_get_pixels (reference), pixlen);
+ 

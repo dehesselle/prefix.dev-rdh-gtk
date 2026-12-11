@@ -1,0 +1,42 @@
+SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+
+SPDX-License-Identifier: GPL-2.0-or-later
+
+Skip bug793470-crasher.png on macOS
+
+pixbuf-fail and pixbuf-randomly-modified expect loading this PNG to
+fail: its header claims 935820 x 854554 pixels, and on Linux the
+allocation for that is refused. macOS grants it and backs it lazily, so
+the process grows past the machine's memory (55 GB peak on 8 GB) until
+the system kills it. RLIMIT_DATA, set by pixbuf-randomly-modified,
+doesn't prevent this on macOS.
+
+--- a/tests/test-common.c
++++ b/tests/test-common.c
+@@ -281,6 +281,14 @@
+   return result;
+ }
+ 
++#ifdef __APPLE__
++static void
++skip_on_macos (gconstpointer data)
++{
++  g_test_skip ("macOS grants the huge allocation instead of failing it");
++}
++#endif
++
+ void
+ add_test_for_all_images (const gchar   *prefix,
+                          GFile         *base,
+@@ -306,6 +314,11 @@
+ 
+       test_path = g_strconcat (prefix, "/", relative_path, NULL);
+       
++#ifdef __APPLE__
++      if (g_str_has_suffix (relative_path, "bug793470-crasher.png"))
++        g_test_add_data_func (test_path, NULL, skip_on_macos);
++      else
++#endif
+       g_test_add_data_func_full (test_path, g_object_ref (file), test_func, g_object_unref);
+       g_free (relative_path);
+       g_free (test_path);

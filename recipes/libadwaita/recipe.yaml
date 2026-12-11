@@ -1,0 +1,80 @@
+# SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+context:
+  version: "1.10.0"
+  major_minor: ${{ (version | split("."))[:2] | join(".") }}
+
+package:
+  name: libadwaita
+  version: ${{ version }}
+
+source:
+  url: https://download.gnome.org/sources/libadwaita/${{ major_minor }}/libadwaita-${{ version }}.tar.xz
+  sha256: b1bf56239269d101a6391ad4553c910eff9cc6170b803916405477ef60a66c84
+
+build:
+  number: 0
+  script:
+    # --force-fallback-for=ministream
+    #       allow the ministream subproject that comes with the tarball
+    # -Dintrospection=enabled
+    #       fail if g-ir-scanner isn't found instead of silently building
+    #       without introspection data
+    # -Dvapi=false
+    #       the default needs Vala's vapigen
+    # -Dexamples=false
+    #       demo app and examples; not part of the library
+    - meson setup build $MESON_ARGS --force-fallback-for=ministream -Dintrospection=enabled -Dvapi=false -Dexamples=false
+    - meson compile -C build
+    # GSETTINGS_SCHEMA_DIR
+    #       compiles schemas are necessary to make the tests work
+    - glib-compile-schemas --targetdir=build "$PREFIX/share/glib-2.0/schemas"
+    - GSETTINGS_SCHEMA_DIR="$SRC_DIR/build" meson test -C build --print-errorlogs
+    - meson install -C build
+
+requirements:
+  build:
+    - ${{ compiler('c') }}
+    - ${{ stdlib('c') }}
+    - meson
+    - ninja
+    - pkgconf
+    - gettext  # msgfmt
+  host:
+    - fribidi
+    - gettext
+    - glib
+    - gobject-introspection
+    - graphene
+    - gtk4
+    - pango
+  run_exports:
+    - ${{ pin_subpackage('libadwaita', upper_bound='x') }}
+
+tests:
+  - requirements:
+      run:
+        - pkgconf
+    script:
+      - test "$(pkg-config --modversion libadwaita-1)" = "${{ version }}"
+      - |
+        cat > test.c <<'EOT'
+        #include <adwaita.h>
+        int main(void)
+        {
+          /* the library loads and reports the version it was built as */
+          return adw_get_major_version() != ADW_MAJOR_VERSION ||
+                 adw_get_minor_version() != ADW_MINOR_VERSION ||
+                 adw_get_micro_version() != ADW_MICRO_VERSION;
+        }
+        EOT
+      - cc test.c $(pkg-config --cflags --libs libadwaita-1) -Wl,-rpath,"$PREFIX/lib" -o test
+      - ./test
+
+about:
+  homepage: https://gnome.pages.gitlab.gnome.org/libadwaita/
+  summary: Building blocks for modern GNOME applications
+  license: LGPL-2.1-or-later
+  license_file: COPYING

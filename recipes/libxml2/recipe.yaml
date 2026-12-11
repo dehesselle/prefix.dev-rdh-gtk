@@ -1,0 +1,59 @@
+# SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+# libxml2 from macOS, system library and headers from SDK. This package
+# creates a pkg-config file and forwarding headers pointing to them,
+# bridging `#include <libxml2/libxml/parser.h>` to `#include <libxml/parser.h>`.
+
+context:
+  version: "2.9.4"  # version from macOS 11.0
+
+package:
+  name: libxml2
+  version: ${{ version }}
+
+build:
+  number: 0
+  script:
+    - mkdir -p "$PREFIX/include/libxml" "$PREFIX/lib/pkgconfig"
+    - |
+      for header in "$(xcrun --show-sdk-path)"/usr/include/libxml2/libxml/*.h; do
+        name=$(basename "$header")
+        printf '#include <libxml2/libxml/%s>\n' "$name" > "$PREFIX/include/libxml/$name"
+      done
+    - |
+      cat > "$PREFIX/lib/pkgconfig/libxml-2.0.pc" <<EOF
+      prefix=$PREFIX
+      includedir=\${prefix}/include
+
+      Name: libXML
+      Description: libXML library version2., provided by macOS
+      Version: ${{ version }}
+      Libs: -lxml2
+      Cflags: -I\${includedir}
+      EOF
+
+requirements:
+  run_exports:
+    - ${{ pin_subpackage('libxml2', upper_bound='x') }}
+
+tests:
+  - requirements:
+      run:
+        - pkgconf
+    script:
+      - test "$(pkg-config --modversion libxml-2.0)" = "${{ version }}"
+      - printf '#include <libxml/parser.h>\nint main(void) { LIBXML_TEST_VERSION return 0; }\n' > test.c
+      - cc test.c $(pkg-config --cflags --libs libxml-2.0) -o test
+      - ./test
+      # every forwarding header reaches its SDK counterpart
+      - |
+        for header in "$PREFIX"/include/libxml/*.h; do
+          printf '#include <libxml/%s>\n' "$(basename "$header")"
+        done > all.c
+      - cc -fsyntax-only $(pkg-config --cflags libxml-2.0) all.c
+
+about:
+  summary: XML parsing library (macOS system)
+  license: GPL-2.0-or-later

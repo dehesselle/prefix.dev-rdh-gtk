@@ -47,7 +47,7 @@ Packages where we don't run their test suites:
 | ninja | Its unit tests need googletest as an extra source. |
 | python | Built with `--disable-test-modules`; many tests import the missing C test modules (e.g. `_testcapi`) directly instead of skipping. Building them would change the package. |
 | setuptools | The wheel has no tests. Running them from the sdist needs pytest and about 20 more packages that this channel doesn't have. |
-| ca-certificates, libffi, zlib | No upstream code to test: a PEM file and wrappers around the macOS SDK's libraries. |
+| ca-certificates, libffi, libxml2, zlib | No upstream code to test: a PEM file and wrappers around the macOS SDK's libraries. |
 | macos-target, xcode-toolchain | Our own meta packages; no upstream code. |
 
 ### test step

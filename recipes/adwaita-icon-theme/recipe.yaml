@@ -1,0 +1,59 @@
+# SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+context:
+  version: "51.0"
+  major: ${{ (version | split("."))[0] }}
+
+package:
+  name: adwaita-icon-theme
+  version: ${{ version }}
+
+source:
+  url: https://download.gnome.org/sources/adwaita-icon-theme/${{ major }}/adwaita-icon-theme-${{ version }}.tar.xz
+  sha256: ba561cf3c96305a47179fa5605856ad695c9238ea07f7093aebd9ba80c4e323b
+
+build:
+  number: 0
+  noarch: generic
+  script:
+    - meson setup build --prefix="$PREFIX"
+    # DESTDIR=/
+    #       installs to the same place, but makes meson skip
+    #       gtk4-update-icon-cache: after installing the package, the theme
+    #       directory is always newer than the cache, so GTK ignores it
+    - DESTDIR=/ meson install -C build
+    # X11 cursors (1006 of 1851 files): GTK's macOS backend maps cursor
+    # names to NSCursor and never loads cursor themes
+    - rm -r "$PREFIX/share/icons/Adwaita/cursors"
+    # rattler-build refuses symlinks in noarch packages (Windows); install
+    # folder-open.svg as a copy instead, as upstream does on Windows
+    - rm "$PREFIX/share/icons/Adwaita/scalable/status/folder-open.svg"
+    - cp "$PREFIX/share/icons/Adwaita/scalable/places/folder.svg" "$PREFIX/share/icons/Adwaita/scalable/status/folder-open.svg"
+
+requirements:
+  build:
+    - meson
+    - ninja
+    - gtk4  # gtk4-update-icon-cache, required by meson setup
+  run:
+    # index.theme: Inherits=AdwaitaLegacy,hicolor
+    - hicolor-icon-theme
+
+tests:
+  - requirements:
+      run:
+        - pkgconf
+    script:
+      - test "$(pkg-config --modversion adwaita-icon-theme)" = "${{ version }}"
+      - test -f "$PREFIX/share/icons/Adwaita/symbolic/places/folder-symbolic.svg"
+
+about:
+  homepage: https://gitlab.gnome.org/GNOME/adwaita-icon-theme
+  summary: GNOME's default icon theme
+  license: LGPL-3.0-only OR CC-BY-SA-3.0
+  license_file:
+    - COPYING
+    - COPYING_CCBYSA3
+    - COPYING_LGPL

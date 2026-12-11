@@ -15,17 +15,14 @@ set -euxo pipefail
 
 STAGE="$SRC_DIR/_stage"
 
-# Options for every glib stage:
-# -Dtests=false
-#       default is to build the test suite
-# -Dglib_debug=disabled
-#       upstream's default is enabled, regardless of --buildtype; glib's
-#       docs/macros.md recommends disabling it in release builds
-
 #---------------------------------------------------- stage 1: temporary glib
 
 # -Wl,-rpath,$STAGE/lib
 #       this lets stage 2 find this stage's libraries
+# -Dtests=false
+#       we only run tests in stage 3
+# -Dglib_debug=disabled
+#       meson.options says distros typically want it disabled in production
 # shellcheck disable=SC2086  # we want MESON_ARGS word-splitted
 LDFLAGS="$LDFLAGS -Wl,-rpath,$STAGE/lib" \
 meson setup _build-stage1 $MESON_ARGS --prefix="$STAGE" \
@@ -57,13 +54,29 @@ meson install -C _build-stage2
 # -Dnls=enabled
 #       fail if msgfmt/xgettext are missing instead of silently building
 #       without translations
+# -Dtests=true
+#       the test suite runs on the glib that gets packaged
+# -Dglib_debug=disabled
+#       meson.options says distros typically want it disabled in production
 export PATH="$STAGE/bin:$PATH"
 export PKG_CONFIG_PATH="$STAGE/lib/pkgconfig:$PKG_CONFIG_PATH"
 # shellcheck disable=SC2086  # MESON_ARGS holds several arguments
 meson setup build $MESON_ARGS \
   -Dintrospection=enabled \
-  -Dtests=false \
+  -Dtests=true \
   -Dnls=enabled \
   -Dglib_debug=disabled
 meson compile -C build
+
+# PKG_CONFIG_LIBDIR=$PREFIX/lib/pkgconfig
+#       the pkg-config tests replace PKG_CONFIG_PATH with glib's uninstalled
+#       .pc files and then can't find our host dependencies (pcre2, libffi,
+#       zlib)
+# TMPDIR=/tmp
+#       same us upstream CI: the tests' nested temporary directories below TMPDIR
+#       make Unix socket paths too long (gdbus-server-auth)
+TMPDIR=/tmp \
+PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig" \
+meson test -C build --print-errorlogs
+
 meson install -C build

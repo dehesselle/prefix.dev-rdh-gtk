@@ -1,0 +1,30 @@
+SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+
+SPDX-License-Identifier: GPL-2.0-or-later
+
+Do not test GioUnix.DesktopAppInfo on macOS
+
+The test expects GioUnix.DesktopAppInfo on every Unix, but glib builds
+GDesktopAppInfo only for non-macOS Unix (gio/meson.build), so the test
+fails on macOS.
+
+--- a/girepository/tests/callable-info.c
++++ b/girepository/tests/callable-info.c
+@@ -282,7 +282,7 @@
+   gi_base_info_unref (GI_BASE_INFO (compare_func_info));
+ }
+ 
+-#ifdef G_OS_UNIX
++#if defined(G_OS_UNIX) && !defined(__APPLE__)
+ static void
+ test_callable_info_platform_unix_is_method (RepositoryFixture *fx,
+                                             const void *unused)
+@@ -320,7 +320,7 @@
+   ADD_REPOSITORY_TEST ("/callable-info/static-vfunc", test_callable_info_static_vfunc, &typelib_load_spec_gio);
+   ADD_REPOSITORY_TEST ("/callable-info/native-address", test_callable_info_native_address, &typelib_load_spec_glib);
+ 
+-#ifdef G_OS_UNIX
++#if defined(G_OS_UNIX) && !defined(__APPLE__)
+   ADD_REPOSITORY_TEST ("/callable-info/platform/unix/is-method", test_callable_info_platform_unix_is_method, &typelib_load_spec_gio);
+ #endif
+ 

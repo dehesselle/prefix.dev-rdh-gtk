@@ -1,0 +1,24 @@
+SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+
+SPDX-License-Identifier: GPL-2.0-or-later
+
+Do not build gsocketclient-slow on macOS
+
+The test relies on slow-connect-preload to delay connect(), but on macOS
+a library inserted with DYLD_INSERT_LIBRARIES doesn't replace libgio's
+calls to connect(), so the test doesn't do what it's meant to. Its
+connection-fail subtest connects to a port that is bound but not
+listening: macOS doesn't refuse that, but lets the connection time out
+(75 s for IPv6), beyond the test's 60 s timeout.
+
+--- a/gio/tests/meson.build
++++ b/gio/tests/meson.build
+@@ -375,7 +375,7 @@
+     },
+   }
+ 
+-  if have_rtld_next and glib_build_shared
++  if have_rtld_next and glib_build_shared and not glib_have_cocoa
+     slow_connect_preload_lib = shared_library('slow-connect-preload',
+       'slow-connect-preload.c',
+       name_prefix : '',

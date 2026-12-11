@@ -43,12 +43,11 @@ Packages where we don't run their test suites:
 | --- | --- |
 | cairo | The tests compare rendering against reference images and fail on current macOS, even when run the way upstream does. |
 | cmake | Takes about 10 extra minutes, and many tests fail because our build environment (deployment target, compiler and linker flags) reaches the test projects. |
-| meson | The wheel has no tests. The suite is in the sdist; it tests the source tree, not the installed wheel, and covers many languages and frameworks we don't have. |
-| ninja | Its unit tests need googletest as an extra source. |
+| gtk4 | Takes about 40 extra minutes, lots of failures. Upstream doesn't run tests on macOS. |
+| meson | The suite is in the sdist; it tests the source tree, not the installed wheel, and covers many languages and frameworks we don't have. |
+| ninja | Needs googletest as an extra source. |
 | python | Built with `--disable-test-modules`; many tests import the missing C test modules (e.g. `_testcapi`) directly instead of skipping. Building them would change the package. |
-| setuptools | The wheel has no tests. Running them from the sdist needs pytest and about 20 more packages that this channel doesn't have. |
-| ca-certificates, libffi, libxml2, zlib | No upstream code to test: a PEM file and wrappers around the macOS SDK's libraries. |
-| macos-target, xcode-toolchain | Our own meta packages; no upstream code. |
+| setuptools | The suite is in the sdist; needs pytest and about 20 more packages that we don't have. |
 
 ### test step
 

@@ -14,10 +14,11 @@ source:
   sha256: 753b33d20371fc0765e202763ef7771000b255fcb0b73951cf8c2baa86be47d2
 
 build:
-  number: 0
+  number: 1
   script:
     - ./configure --prefix="$PREFIX" --disable-static
     - make -j"$CPU_COUNT"
+    - make check -j"$CPU_COUNT"
     - make install
 
 requirements:

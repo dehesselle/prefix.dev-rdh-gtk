@@ -1,0 +1,72 @@
+# SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+context:
+  version: "3.2.1"
+
+package:
+  name: libjpeg-turbo
+  version: ${{ version }}
+
+source:
+  url: https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/${{ version }}/libjpeg-turbo-${{ version }}.tar.gz
+  sha256: c27ad72a68da151177929aa969ae773a2da5ac2af9ce946079314fdac8cece7f
+
+build:
+  number: 0
+  script:
+    # -DCMAKE_INSTALL_PREFIX
+    #       otherwise defaults to /opt/libjpeg-turbo
+    # -DWITH_SYSTEM_ZLIB=ON
+    #       use macOS's zlib for the bundled libspng (PNG support in the
+    #       TurboJPEG API and the tools) instead of the bundled zlib copy
+    - cmake -S . -B build -DCMAKE_INSTALL_PREFIX="$PREFIX" -DENABLE_STATIC=OFF -DWITH_SYSTEM_ZLIB=ON
+    - cmake --build build --parallel "$CPU_COUNT"
+    - ctest --test-dir build --parallel "$CPU_COUNT" --output-on-failure
+    - cmake --install build
+
+requirements:
+  build:
+    - ${{ compiler('c') }}
+    - ${{ stdlib('c') }}
+    - cmake
+  host:
+    - zlib
+  run_exports:
+    - ${{ pin_subpackage('libjpeg-turbo', upper_bound='x') }}
+
+tests:
+  - requirements:
+      run:
+        - pkgconf
+    script:
+      - test "$(pkg-config --modversion libjpeg)" = "${{ version }}"
+      - test "$(pkg-config --modversion libturbojpeg)" = "${{ version }}"
+      # libjpeg: compress a one-pixel image with the installed tools and
+      # decompress it again
+      - printf 'P3\n1 1\n255\n255 0 0\n' > red.ppm
+      - cjpeg -outfile red.jpg red.ppm
+      - djpeg -outfile back.ppm red.jpg
+      - test -s back.ppm
+      # libturbojpeg
+      - |
+        cat > test.c <<'EOT'
+        #include <turbojpeg.h>
+        int main(void)
+        {
+          tjhandle handle = tj3Init(TJINIT_COMPRESS);
+          if (handle == NULL)
+            return 1;
+          tj3Destroy(handle);
+          return 0;
+        }
+        EOT
+      - cc test.c $(pkg-config --cflags --libs libturbojpeg) -Wl,-rpath,"$PREFIX/lib" -o test
+      - ./test
+
+about:
+  homepage: https://libjpeg-turbo.org/
+  summary: JPEG image codec with SIMD acceleration
+  license: IJG AND BSD-3-Clause AND Zlib
+  license_file: LICENSE.md

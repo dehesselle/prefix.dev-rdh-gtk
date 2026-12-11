@@ -1,0 +1,86 @@
+# SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+context:
+  version: "2.15.0"
+
+package:
+  name: freetype
+  version: ${{ version }}
+
+source:
+  - url: https://download.savannah.gnu.org/releases/freetype/freetype-${{ version }}.tar.xz
+    sha256: 93cd47eb719c325107f2d3cf087d06299e944c3b48a40b55537302304dea1dd5
+  # test font for regression test issue-1063, from upstream's
+  # tests/scripts/download-test-fonts.py
+  - url: https://github.com/python-pillow/Pillow/files/6622147/As.I.Lay.Dying.zip
+    sha256: 09fceee7c335975a454500b000f75ee7f7b5c4f14b2dc241d6416f77967e9d1b
+    target_directory: testfont
+
+build:
+  number: 0
+  script:
+    - cp "testfont/As I Lay Dying.ttf" tests/data/As.I.Lay.Dying.ttf
+    # -Dzlib=system
+    #       our zlib instead of the copy that comes with the tarball
+    # -Dpng=enabled
+    #       color bitmap glyphs (emoji fonts)
+    # -Dbzip2=disabled
+    # -Dbrotli=disabled
+    #       bzip2-compressed font files and WOFF2 fonts
+    # -Dharfbuzz=disabled
+    #       harfbuzz is built without freetype; avoid making them depend on
+    #       each other
+    # -Dhvf=disabled
+    #       Apple's libhvf only exists since macOS 15.4
+    - meson setup build $MESON_ARGS -Dzlib=system -Dpng=enabled -Dbzip2=disabled -Dbrotli=disabled -Dharfbuzz=disabled -Dhvf=disabled -Dtests=enabled
+    - meson compile -C build
+    - meson test -C build --print-errorlogs
+    - meson install -C build
+
+requirements:
+  build:
+    - ${{ compiler('c') }}
+    - ${{ stdlib('c') }}
+    - meson
+    - ninja
+    - pkgconf
+    - python  # configure scripts, test font generation
+  host:
+    - libpng
+    - zlib
+  run_exports:
+    - ${{ pin_subpackage('freetype', upper_bound='x') }}
+
+tests:
+  - requirements:
+      run:
+        - pkgconf
+    script:
+      - pkg-config --exists freetype2
+      - |
+        cat > test.c <<'EOT'
+        #include <ft2build.h>
+        #include FT_FREETYPE_H
+        int main(void)
+        {
+          /* open a system font and load the glyph for "A" */
+          FT_Library library;
+          FT_Face face;
+          return FT_Init_FreeType(&library) ||
+                 FT_New_Face(library, "/System/Library/Fonts/Helvetica.ttc", 0, &face) ||
+                 FT_Load_Char(face, 'A', FT_LOAD_RENDER);
+        }
+        EOT
+      - cc test.c $(pkg-config --cflags --libs freetype2) -Wl,-rpath,"$PREFIX/lib" -o test
+      - ./test
+
+about:
+  homepage: https://freetype.org/
+  summary: Font rendering engine
+  license: FTL OR GPL-2.0-or-later
+  license_file:
+    - LICENSE.TXT
+    - docs/FTL.TXT
+    - docs/GPLv2.TXT

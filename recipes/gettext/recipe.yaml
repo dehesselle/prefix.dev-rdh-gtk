@@ -12,9 +12,11 @@ package:
 source:
   url: https://ftp.gnu.org/gnu/gettext/gettext-${{ version }}.tar.xz
   sha256: 71132a3fb71e68245b8f2ac4e9e97137d3e5c02f415636eb508ae607bc01add7
+  patches:
+    - patches/0001-xfail-tests-on-macos.patch
 
 build:
-  number: 0
+  number: 1
   script: build.sh
 
 requirements:

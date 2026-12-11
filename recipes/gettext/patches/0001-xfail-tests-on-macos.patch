@@ -1,0 +1,38 @@
+SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+
+SPDX-License-Identifier: GPL-2.0-or-later
+
+Expect five tests to fail on macOS
+
+msgconv-3, test-striconveh and test-striconveha expect iconv to fail on
+a character the target charset can't hold. Since macOS 14.4, Apple's
+iconv replaces it instead (e.g. "Œ" -> "OE"), the same behavior that
+makes us set `am_cv_func_iconv_works=yes`.
+
+lang-c++20 and lang-c++26 compile a program that uses std::vformat,
+which needs macOS 13.3, but we build for macOS 11.0.
+
+Tests are marked as failures so we notice when they change.
+
+--- a/gettext-tools/tests/Makefile.in
++++ b/gettext-tools/tests/Makefile.in
+@@ -4601,7 +4601,7 @@
+
+
+ # Expected test failures.
+-XFAIL_TESTS = $(am__append_1)
++XFAIL_TESTS = $(am__append_1) msgconv-3 lang-c++20 lang-c++26
+
+ # For debugging memory leaks and memory allocation bugs.
+ # You should build with --disable-shared when using valgrind.
+--- a/gettext-tools/gnulib-tests/Makefile.in
++++ b/gettext-tools/gnulib-tests/Makefile.in
+@@ -333,7 +333,7 @@
+ 	test-write$(EXEEXT) test-xalloc-die.sh test-xmemdup0$(EXEEXT) \
+ 	test-xstrerror$(EXEEXT) test-xstring-desc$(EXEEXT) \
+ 	test-xstrtol.sh test-xvasprintf$(EXEEXT)
+-XFAIL_TESTS =
++XFAIL_TESTS = test-striconveh$(EXEEXT) test-striconveha$(EXEEXT)
+ noinst_PROGRAMS = current-locale$(EXEEXT) test-localcharset$(EXEEXT) \
+ 	$(am__EXEEXT_2) test-options-prog$(EXEEXT) $(am__EXEEXT_3)
+ check_PROGRAMS = test-accept$(EXEEXT) test-access$(EXEEXT) \

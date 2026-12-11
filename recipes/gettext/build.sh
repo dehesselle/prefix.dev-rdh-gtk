@@ -21,4 +21,5 @@ set -euxo pipefail
   gl_cv_onwards_func_pipe2="future OS version" \
   gl_cv_onwards_func_strchrnul="future OS version"
 make -j"$CPU_COUNT"
+make check -j"$CPU_COUNT"
 make install

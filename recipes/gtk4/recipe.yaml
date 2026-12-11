@@ -1,0 +1,93 @@
+# SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+context:
+  version: "4.24.2"
+  major_minor: ${{ (version | split("."))[:2] | join(".") }}
+
+package:
+  name: gtk4
+  version: ${{ version }}
+
+source:
+  url: https://download.gnome.org/sources/gtk/${{ major_minor }}/gtk-${{ version }}.tar.xz
+  sha256: 05561abc25d1b1400136bf79ab68830cb4b053d1922ae97e551b3f19755bf3cb
+
+build:
+  number: 0
+  script:
+    # X11, Wayland, win32 and Android backends are turned off on macOS by
+    # GTK itself, Broadway is off by default
+    # -Dmedia-gstreamer=disabled
+    #       the default (enabled) requires GStreamer
+    # -Dvulkan=disabled
+    #       the default (enabled) requires Vulkan and glslc
+    # -Dintrospection=enabled
+    #       fail if g-ir-scanner isn't found instead of silently building
+    #       without introspection data
+    # -Dbuild-demos=false
+    #       demo apps with desktop files, icons and a schema; not part of
+    #       the library
+    # -Dbuild-testsuite=false -Dbuild-tests=false -Dbuild-examples=false
+    #       no suite at build time: 6787 tests take 39 min and about 430
+    #       fail on macOS (mostly GL renderer comparisons); upstream's
+    #       macOS CI doesn't run them either
+    - meson setup build $MESON_ARGS -Dmedia-gstreamer=disabled -Dvulkan=disabled -Dintrospection=enabled -Dbuild-demos=false -Dbuild-testsuite=false -Dbuild-tests=false -Dbuild-examples=false
+    - meson compile -C build
+    # DESTDIR=/
+    #       installs to the same place, but makes meson skip the
+    #       post-install glib-compile-schemas: gschemas.compiled covers all
+    #       installed schemas, so no single package can ship it
+    - DESTDIR=/ meson install -C build
+
+requirements:
+  build:
+    - ${{ compiler('c') }}
+    - ${{ stdlib('c') }}
+    - meson
+    - ninja
+    - pkgconf
+    - gettext  # msgfmt
+  host:
+    - cairo
+    - fribidi
+    - gdk-pixbuf
+    - gettext  # libintl
+    - glib
+    - gobject-introspection
+    - graphene
+    - harfbuzz
+    - libepoxy
+    - libjpeg-turbo
+    - libpng
+    - libtiff
+    - pango
+  run_exports:
+    - ${{ pin_subpackage('gtk4', upper_bound='x') }}
+
+tests:
+  - requirements:
+      run:
+        - pkgconf
+    script:
+      - test "$(pkg-config --modversion gtk4)" = "${{ version }}"
+      - |
+        cat > test.c <<'EOT'
+        #include <gtk/gtk.h>
+        int main(void)
+        {
+          /* the library loads and reports the version it was built as */
+          return gtk_get_major_version() != GTK_MAJOR_VERSION ||
+                 gtk_get_minor_version() != GTK_MINOR_VERSION ||
+                 gtk_get_micro_version() != GTK_MICRO_VERSION;
+        }
+        EOT
+      - cc test.c $(pkg-config --cflags --libs gtk4) -Wl,-rpath,"$PREFIX/lib" -o test
+      - ./test
+
+about:
+  homepage: https://www.gtk.org/
+  summary: Multi-platform toolkit for graphical user interfaces
+  license: LGPL-2.1-or-later
+  license_file: COPYING

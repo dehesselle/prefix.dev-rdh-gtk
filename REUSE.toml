@@ -10,6 +10,12 @@ path = ["pixi.lock", ".github/workflows/actions.lock"]
 SPDX-FileCopyrightText = "2026 René de Hesselle <dehesselle@web.de>"
 SPDX-License-Identifier = "GPL-2.0-or-later"
 
+# channel logo
+[[annotations]]
+path = "docs/channel_logo.png"
+SPDX-FileCopyrightText = "2026 René de Hesselle <dehesselle@web.de>"
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
 # third-party logo
 [[annotations]]
 path = "docs/prefix_logo_dark.svg"

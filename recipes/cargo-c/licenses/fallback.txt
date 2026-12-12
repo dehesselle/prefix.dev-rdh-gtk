@@ -12,7 +12,7 @@
 #   defmt/
 #     https://github.com/knurling-rs/defmt/blob/372aff738777dc81240011202880323955c5cd5e/LICENSE-APACHE
 #     https://github.com/knurling-rs/defmt/blob/372aff738777dc81240011202880323955c5cd5e/LICENSE-MIT
-# collect-licenses.py uses a folder only for a crate without license files.
+# collect-crate-licenses uses a folder only for a crate without license files.
 #
 # <crate> <folder next to this file>
 block2 objc2

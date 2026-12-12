@@ -1,0 +1,82 @@
+# SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+context:
+  version: "0.1.0"
+
+package:
+  name: collect-crate-licenses
+  version: ${{ version }}
+
+build:
+  number: 0
+  noarch: generic
+  script:
+    - mkdir -p "$PREFIX/bin"
+    - install -m 755 "$RECIPE_DIR/collect-crate-licenses" "$PREFIX/bin/"
+
+requirements:
+  run:
+    - python
+    - rust  # cargo metadata
+
+tests:
+  - script:
+      # crate "hello" depends on crate "dep", which has one file for each
+      # name the tool looks for, and for its tests on crate "testonly",
+      # which has no license file
+      - mkdir -p hello/src dep/src testonly/src
+      - touch hello/src/lib.rs dep/src/lib.rs testonly/src/lib.rs
+      - |
+        cat > hello/Cargo.toml <<'EOT'
+        [package]
+        name = "hello"
+        version = "0.1.0"
+        edition = "2021"
+
+        [dependencies]
+        dep = { path = "../dep" }
+
+        [dev-dependencies]
+        testonly = { path = "../testonly" }
+        EOT
+      - |
+        cat > testonly/Cargo.toml <<'EOT'
+        [package]
+        name = "testonly"
+        version = "0.1.0"
+        edition = "2021"
+        license = "MIT"
+        EOT
+      - |
+        cat > dep/Cargo.toml <<'EOT'
+        [package]
+        name = "dep"
+        version = "0.1.0"
+        edition = "2021"
+        license = "MIT"
+        EOT
+      - for f in LICENSE LICENCE COPYING NOTICE; do echo "$f of dep" > "dep/$f"; done
+      - cd hello
+      - cargo generate-lockfile --offline
+      # all four files arrive; crates.txt lists dep, neither hello itself
+      # nor testonly (a development-only dependency)
+      - PREFIX="$PWD/out" collect-crate-licenses hello
+      - for f in LICENSE LICENCE COPYING NOTICE; do test -f "out/share/licenses/hello/dep-0.1.0/$f"; done
+      - grep -qx 'dep-0.1.0 MIT' out/share/licenses/hello/crates.txt
+      - if grep -qE '^(hello|testonly)-' out/share/licenses/hello/crates.txt; then exit 1; fi
+      # a crate without license files is an error, reported by name
+      - rm ../dep/LICENSE ../dep/LICENCE ../dep/COPYING ../dep/NOTICE
+      - if output=$(PREFIX="$PWD/out2" collect-crate-licenses hello 2>&1); then exit 1; fi
+      - echo "$output" | grep -qx '  dep-0.1.0 MIT'
+
+about:
+  summary: Collect the license files of all Rust crates built into a package
+  description: |
+    Build tool for recipes of Rust-based packages. Run in the crate's
+    directory after the build, it copies the license files of every crate
+    in Cargo.lock (for aarch64-apple-darwin) to
+    share/licenses/<package>/ and lists them with their license
+    expressions in crates.txt.
+  license: GPL-2.0-or-later

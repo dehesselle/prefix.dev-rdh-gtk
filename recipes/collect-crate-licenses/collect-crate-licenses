@@ -1,3 +1,5 @@
+#!/usr/bin/env python3
+
 # SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
 #
 # SPDX-License-Identifier: GPL-2.0-or-later
@@ -5,17 +7,18 @@
 """Copy the license files of all crates built into a package.
 
 Usage:
-    python collect-licenses.py <package name> [fallback.txt]
+    collect-crate-licenses <package name> [fallback.txt]
 
 Writes $PREFIX/share/licenses/<package>/<crate>-<version>/ with each
 crate's LICENSE*, LICENCE*, COPYING* and NOTICE* files, plus crates.txt
 listing every crate with its license expression from Cargo.toml and
-source links.
+source links. We omit development-only dependencies that do not become
+part of a package.
 
 fallback.txt maps crates that publish no license files to a folder next
 to it ("<crate> <folder>" per line, `#` starts a comment); that folder's
-files are used instead. Crates still without any license file are
-printed at the end.
+files are used instead. Crates still without any license file cause an
+error.
 """
 
 import json
@@ -39,7 +42,9 @@ if len(sys.argv) > 2:
             crate_name, folder = line.split()
             fallback[crate_name] = fallback_file.parent / folder
 
-# the dependency graph for our platform, exactly as locked
+# The dependency graph for our platform, exactly as locked. Cargo needs
+# the manifests of all locked crates for it, so it may download some.
+# Its messages go to stderr unchanged.
 metadata = json.loads(
     subprocess.run(
         [
@@ -47,19 +52,29 @@ metadata = json.loads(
             "metadata",
             "--format-version=1",
             "--locked",
-            "--offline",
             "--filter-platform=aarch64-apple-darwin",
         ],
         check=True,
-        capture_output=True,
+        stdout=subprocess.PIPE,
         text=True,
     ).stdout
 )
 
-in_graph = {node["id"] for node in metadata["resolve"]["nodes"]}
+# Follow normal and build dependencies from the workspace members, but
+# not development-only ones.
+nodes = {node["id"]: node for node in metadata["resolve"]["nodes"]}
 own = set(metadata["workspace_members"])
+used = set()
+todo = list(own)
+while todo:
+    for dep in nodes[todo.pop()]["deps"]:
+        kinds = {kind["kind"] for kind in dep["dep_kinds"]}
+        if kinds - {"dev"} and dep["pkg"] not in used:
+            used.add(dep["pkg"])
+            todo.append(dep["pkg"])
+
 crates = sorted(
-    (p for p in metadata["packages"] if p["id"] in in_graph and p["id"] not in own),
+    (p for p in metadata["packages"] if p["id"] in used and p["id"] not in own),
     key=lambda p: (p["name"], p["version"]),
 )
 
@@ -88,8 +103,12 @@ header = [
     "Source code of each crate: https://crates.io/crates/<crate>/<version>",
     "",
 ]
+target.mkdir(parents=True, exist_ok=True)
 (target / "crates.txt").write_text("\n".join(header + listing) + "\n")
 
 print(f"{len(crates)} crates, {len(missing)} without license file")
-for line in missing:
-    print(f"  {line}")
+if missing:
+    print("error: no license file and no fallback.txt entry for:", file=sys.stderr)
+    for line in missing:
+        print(f"  {line}", file=sys.stderr)
+    sys.exit(1)

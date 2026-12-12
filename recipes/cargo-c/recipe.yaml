@@ -32,7 +32,7 @@ build:
     - cargo install --path . --root "$PREFIX" --locked --offline --target-dir target
     # cargo install's bookkeeping, we can't have that persisted here
     - rm "$PREFIX/.crates.toml" "$PREFIX/.crates2.json"
-    - python "$RECIPE_DIR/collect-licenses.py" cargo-c "$RECIPE_DIR/licenses/fallback.txt"
+    - collect-crate-licenses cargo-c "$RECIPE_DIR/licenses/fallback.txt"
 
 requirements:
   build:
@@ -40,7 +40,7 @@ requirements:
     - ${{ stdlib('c') }}
     - rust
     - pkgconf
-    - python  # collect-licenses.py
+    - collect-crate-licenses
   host:
     - openssl
     - zlib

@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+context:
+  version: "0.1.0"
+
+package:
+  name: xdg-base-dirs
+  version: ${{ version }}
+
+build:
+  number: 0
+  noarch: generic
+  script:
+    - mkdir -p "$PREFIX/etc/conda/activate.d"
+    - cp "$RECIPE_DIR/activate.sh" "$PREFIX/etc/conda/activate.d/${PKG_NAME}_activate.sh"
+
+tests:
+  - script:
+      - test "$XDG_DATA_DIRS" = "$PREFIX/share"
+      - test "$XDG_CONFIG_DIRS" = "$PREFIX/etc/xdg"
+
+about:
+  homepage: https://specifications.freedesktop.org/basedir-spec/latest/
+  summary: XDG base directories for the environment
+  description: |
+    Activation-only package. Sets XDG_DATA_DIRS and XDG_CONFIG_DIRS to the
+    environment, so programs that follow the XDG Base Directory
+    Specification find the data and configuration installed there.
+  license: GPL-2.0-or-later

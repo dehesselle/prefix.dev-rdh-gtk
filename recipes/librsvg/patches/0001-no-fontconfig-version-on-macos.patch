@@ -1,0 +1,67 @@
+SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+
+SPDX-License-Identifier: GPL-2.0-or-later
+
+No fontconfig version in rsvg-convert --version on macOS
+
+rsvg-convert prints the fontconfig version on every Unix system and calls
+FcGetVersion() for it. On macOS, librsvg doesn't need fontconfig (meson.build
+only requires pangoft2 when host_system is not windows, darwin or ios).
+
+--- a/rsvg_convert/src/main.rs
++++ b/rsvg_convert/src/main.rs
+@@ -821,7 +821,7 @@
+ unsafe extern "C" {
+     fn hb_version_string() -> *const libc::c_char;
+
+-    #[cfg(unix)]
++    #[cfg(all(unix, not(target_os = "macos")))]
+     fn FcGetVersion() -> libc::c_int;
+ }
+
+@@ -829,7 +829,7 @@
+     unsafe { String::from_glib_none(hb_version_string()) }
+ }
+
+-#[cfg(unix)]
++#[cfg(all(unix, not(target_os = "macos")))]
+ fn split_fontconfig_version(version: u32) -> (u32, u32, u32) {
+     let major = version / 10000;
+     let minor = version % 10000 / 100;
+@@ -838,7 +838,7 @@
+     (major, minor, revision)
+ }
+
+-#[cfg(unix)]
++#[cfg(all(unix, not(target_os = "macos")))]
+ fn fontconfig_version_string() -> String {
+     let version = unsafe { FcGetVersion() };
+
+@@ -847,15 +847,15 @@
+     format!("{major}.{minor}.{revision}")
+ }
+
+-#[cfg(unix)]
++#[cfg(all(unix, not(target_os = "macos")))]
+ fn print_fontconfig_version() {
+     let fontconfig_version = fontconfig_version_string();
+     println!("  fontconfig {}", fontconfig_version);
+ }
+
+-#[cfg(windows)]
++#[cfg(any(windows, target_os = "macos"))]
+ fn print_fontconfig_version() {
+-    // fontconfig is not used on Windows, so print nothing
++    // fontconfig is not used on Windows and macOS, so print nothing
+ }
+
+ fn print_version() {
+@@ -1334,7 +1334,7 @@
+         );
+     }
+
+-    #[cfg(unix)]
++    #[cfg(all(unix, not(target_os = "macos")))]
+     #[test]
+     fn splits_fontconfig_versions() {
+         assert_eq!(split_fontconfig_version(123456), (12, 34, 56));

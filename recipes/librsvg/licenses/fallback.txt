@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+# Crates whose published package has no license files. Copied from:
+#   malloc_buf/
+#     https://github.com/SSheldon/malloc_buf/blob/d9a3e539642bd90e07df458d226b19cdfa606863/LICENSE
+#   mutants/
+#     https://github.com/sourcefrog/cargo-mutants/blob/6c720ae82a1784b84cfa06066f7b0d59ed1798d0/LICENSE
+#   selectors/
+#     https://www.mozilla.org/media/MPL/2.0/index.txt (servo/stylo has no
+#     license file; MPL-2.0 is a standard text)
+#   no-license-text/
+#     our note: these crates publish no license text anywhere
+# collect-crate-licenses uses a folder only for a crate without license files.
+#
+# <crate> <folder next to this file>
+block no-license-text
+malloc_buf malloc_buf
+mutants mutants
+objc-foundation no-license-text
+objc_id no-license-text
+selectors selectors

@@ -1,0 +1,99 @@
+# SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+context:
+  version: "2.63.4"
+  major_minor: ${{ (version | split("."))[:2] | join(".") }}
+
+package:
+  name: librsvg
+  version: ${{ version }}
+
+source:
+  url: https://download.gnome.org/sources/librsvg/${{ major_minor }}/librsvg-${{ version }}.tar.xz
+  sha256: 31f07d9350dad3f8964fd613c31309ac160fdef13dfac59df6fd082de78d6e8f
+  patches:
+    - patches/0001-no-fontconfig-version-on-macos.patch
+
+build:
+  number: 0
+  script:
+    # -Dintrospection=enabled
+    #       fail if g-ir-scanner isn't found instead of silently building
+    #       without introspection data
+    - meson setup build $MESON_ARGS -Dpixbuf-loader=enabled -Dintrospection=enabled -Dvala=disabled -Ddocs=disabled -Davif=disabled
+    - meson compile -C build
+    # omit librsvg and rsvg-convert: their text tests (189) expect fontconfig
+    # with bundled test fonts, but on macOS pango renders text with CoreText
+    # and the system fonts
+    - meson test -C build --print-errorlogs pixbufloader-svg librsvg-c-api librsvg-c
+    - meson install -C build
+    # gdk-pixbuf-query-loaders only picks up modules ending in .so
+    # (https://gitlab.gnome.org/GNOME/librsvg/-/merge_requests/1049)
+    - mv "$PREFIX/lib/gdk-pixbuf-2.0/2.10.0/loaders/libpixbufloader_svg.dylib" "$PREFIX/lib/gdk-pixbuf-2.0/2.10.0/loaders/libpixbufloader_svg.so"
+    # cargo gives the loader module the build folder's path as its install
+    # name (the library gets its name from cargo-c); rattler-build re-signs
+    # the module when it relinks it after the build
+    - install_name_tool -id @rpath/libpixbufloader_svg.so "$PREFIX/lib/gdk-pixbuf-2.0/2.10.0/loaders/libpixbufloader_svg.so"
+    # calls gdk-pixbuf-thumbnailer, which we don't build
+    - rm -r "$PREFIX/share/thumbnailers"
+    - collect-crate-licenses librsvg "$RECIPE_DIR/licenses/fallback.txt"
+
+requirements:
+  build:
+    - ${{ compiler('c') }}
+    - ${{ stdlib('c') }}
+    - meson
+    - ninja
+    - pkgconf
+    - rust
+    - cargo-c
+    - collect-crate-licenses
+  host:
+    - cairo
+    - freetype
+    - gdk-pixbuf
+    - gettext
+    - glib
+    - gobject-introspection
+    - harfbuzz
+    - libpng
+    - libxml2
+    - pango
+  run_exports:
+    - ${{ pin_subpackage('librsvg', upper_bound='x') }}
+
+tests:
+  - requirements:
+      run:
+        - pkgconf
+    script:
+      - test "$(pkg-config --modversion librsvg-2.0)" = "${{ version }}"
+      - echo '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16" fill="red"/></svg>' > red.svg
+      # rsvg-convert renders it
+      - rsvg-convert red.svg -o red.png
+      - file red.png | grep -q 'PNG image data, 16 x 16'
+      # gdk-pixbuf loads it through the loader module, registered the way
+      # environments and app bundles do it
+      - gdk-pixbuf-query-loaders --update-cache
+      - |
+        cat > test.c <<'EOT'
+        #include <gdk-pixbuf/gdk-pixbuf.h>
+        int main(void)
+        {
+          GError *error = NULL;
+          GdkPixbuf *pixbuf = gdk_pixbuf_new_from_file("red.svg", &error);
+          if (pixbuf == NULL)
+            g_error("%s", error->message);
+          return gdk_pixbuf_get_width(pixbuf) != 16;
+        }
+        EOT
+      - cc test.c $(pkg-config --cflags --libs gdk-pixbuf-2.0) -Wl,-rpath,"$PREFIX/lib" -o test
+      - ./test
+
+about:
+  homepage: https://gitlab.gnome.org/GNOME/librsvg
+  summary: SVG rendering library, with rsvg-convert and a gdk-pixbuf loader
+  license: LGPL-2.1-or-later
+  license_file: COPYING.LIB

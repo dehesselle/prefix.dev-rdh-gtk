@@ -1,0 +1,14 @@
+SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+
+SPDX-License-Identifier: GPL-2.0-or-later
+
+The crates block, objc_id and objc-foundation (by Steven Sheldon) declare
+"license = MIT" in their Cargo.toml, but publish no license text: there is
+none in the crates and none in their repositories.
+
+  https://github.com/SSheldon/rust-block
+  https://github.com/SSheldon/rust-objc-id
+  https://github.com/SSheldon/rust-objc-foundation
+
+The MIT license asks to include the copyright notice and permission notice,
+but upstream never wrote one, so there is nothing to copy here.

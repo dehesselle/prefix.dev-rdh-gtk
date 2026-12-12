@@ -25,7 +25,7 @@ source:
     target_directory: gobject-introspection
 
 build:
-  number: 1
+  number: 2
   script: build.sh
 
 requirements:
@@ -44,6 +44,10 @@ requirements:
     - libffi
     - pcre2
     - zlib
+  run:
+    # GLib finds data (GSettings schemas, icon themes) and configuration
+    # through XDG_DATA_DIRS and XDG_CONFIG_DIRS
+    - xdg-base-dirs
   run_exports:
     - ${{ pin_subpackage('glib', upper_bound='x') }}
 
@@ -53,6 +57,7 @@ tests:
         - pkgconf
     script:
       - gio --version
+      - test "$XDG_DATA_DIRS" = "$PREFIX/share"
       - |
         cat > test.c <<'EOT'
         #include <gio/gio.h>
@@ -104,4 +109,4 @@ about:
   homepage: https://docs.gtk.org/glib/
   summary: Low-level core library of GTK and GNOME
   license: LGPL-2.1-or-later
-  license_file: COPYING
+  license_file: LICENSES/LGPL-2.1-or-later.txt

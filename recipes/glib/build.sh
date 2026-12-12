@@ -80,3 +80,10 @@ PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig" \
 meson test -C build --print-errorlogs
 
 meson install -C build
+
+# share/glib-2.0/gdb
+#       GDB helpers; GDB can't debug arm64 macOS programs
+# share/gdb
+#       GDB's auto-load files for those helpers, they contain the build
+#       system's paths
+rm -r "$PREFIX/share/glib-2.0/gdb" "$PREFIX/share/gdb"

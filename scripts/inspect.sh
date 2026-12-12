@@ -35,7 +35,7 @@ EOF
 
 function main
 {
-  local pkg tmp
+  local pkg tmp arch archs
   for pkg in "$@"; do
     pkg=$(cd "$(dirname "$pkg")" && pwd)/$(basename "$pkg")
     tmp=$(mktemp -d)
@@ -53,22 +53,30 @@ function main
       echo "--- channels"
       sed -n '/^ *channels:/,/^ *[a-z_]*:$/p' info/recipe/rendered_recipe.yaml | grep -- '- '
 
+      # the package's architecture, there's only ever one value here
+      arch=$(jq -r .arch info/index.json)
+
       find . -type f ! -path './info/*' -print0 | sort -z |
         while IFS= read -r -d '' file; do
           if [[ $(file -b "$file") != Mach-O* ]]; then
             continue
           fi
           echo "--- ${file#./}"
+          archs=$(lipo -archs "$file")
+          # are there more architectures in the binary?
+          if [ "$archs" != "$arch" ]; then
+            echo "  archs: $archs"
+          fi
           # linkage outside the system and the package itself
-          otool -L "$file" | tail -n +2 |
+          otool -arch "$arch" -L "$file" | tail -n +2 |
             grep -vE '^[[:space:]]*(/usr/lib/|/System/Library/|@rpath/|@loader_path/)' |
             sed 's/^[[:space:]]*/  link: /' || true
           # rpaths not using @loader_path
-          otool -l "$file" | awk "$RPATH_AWK"
+          otool -arch "$arch" -l "$file" | awk "$RPATH_AWK"
           # minos and sdk versions
-          otool -l "$file" | awk "$BUILD_VERSION_AWK"
+          otool -arch "$arch" -l "$file" | awk "$BUILD_VERSION_AWK"
           # weakly imported symbols
-          nm -m "$file" | grep '(undefined) weak external' | grep -v __availability_version_check |
+          nm -arch "$arch" -m "$file" | grep '(undefined) weak external' | grep -v __availability_version_check |
             sed 's/^ *(undefined) weak external /  weak: /' || true
         done
     )

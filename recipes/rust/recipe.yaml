@@ -1,0 +1,54 @@
+# SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+# Rust toolchain from the official prebuilt binaries. The installer
+# tarball contains many components; this package installs only what is
+# needed to build: rustc, cargo and the standard library, plus an
+# activation script (activate.sh) with cargo's settings.
+
+context:
+  version: "1.100.1"
+
+package:
+  name: rust
+  version: ${{ version }}
+
+source:
+  url: https://static.rust-lang.org/dist/rust-${{ version }}-aarch64-apple-darwin.tar.xz
+  sha256: d3ef86b9c27587497485824d8d485146c6759041c6f343e81f962213b3ea6752
+
+build:
+  number: 0
+  script:
+    - ./install.sh --prefix="$PREFIX" --components=rustc,cargo,rust-std-aarch64-apple-darwin --disable-ldconfig
+    # rust-objcopy looks for libLLVM.dylib next to itself in rustlib,
+    # but rustc installs it to `lib`
+    # https://github.com/rust-lang/rust/issues/164063
+    - mkdir -p "$PREFIX/lib/rustlib/aarch64-apple-darwin/lib"
+    - ln -s ../../../libLLVM.dylib "$PREFIX/lib/rustlib/aarch64-apple-darwin/lib/libLLVM.dylib"
+    - mkdir -p "$PREFIX/etc/conda/activate.d"
+    - cp "$RECIPE_DIR/activate.sh" "$PREFIX/etc/conda/activate.d/${PKG_NAME}_activate.sh"
+
+tests:
+  - script:
+      - rustc --version | grep "^rustc ${{ version }} "
+      # activation keeps cargo inside the environment
+      - test "$CARGO_HOME" = "$PREFIX/.cargo"
+      - "[[ $CARGO_BUILD_RUSTFLAGS == *-headerpad_max_install_names* ]]"
+      - cargo new --quiet hello
+      - cd hello
+      # a release build strips debug info with rust-objcopy
+      - cargo build --release 2>&1 | tee build.log
+      - "! grep -q 'stripping debug info' build.log"
+      - ./target/release/hello
+      - otool -l target/release/hello | grep -q "path $PREFIX/lib "
+
+about:
+  homepage: https://www.rust-lang.org/
+  summary: Rust compiler and package manager
+  license: MIT OR Apache-2.0
+  license_file:
+    - COPYRIGHT
+    - LICENSE-APACHE
+    - LICENSE-MIT

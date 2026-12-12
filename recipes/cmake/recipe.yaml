@@ -14,12 +14,14 @@ source:
   sha256: a79bf33cbe05686fdf79c2bbbcfe5e8e62ad16d3d540fa737cbedfeed41fb69e
 
 build:
-  number: 0
+  number: 1
   script:
     # will use whatever curl it can find, eventually the system one
     - ./bootstrap --prefix="$PREFIX" --parallel="$CPU_COUNT" -- -DBUILD_TESTING=OFF
     - make -j"$CPU_COUNT"
     - make install
+    - mkdir -p "$PREFIX/etc/conda/activate.d"
+    - cp "$RECIPE_DIR/activate.sh" "$PREFIX/etc/conda/activate.d/${PKG_NAME}_activate.sh"
 
 requirements:
   build:
@@ -30,6 +32,7 @@ requirements:
 tests:
   - script:
       - cmake --version
+      - "[[ $CMAKE_ARGS == *-DCMAKE_IGNORE_PREFIX_PATH=/opt/homebrew* ]]"
       # https through macOS's curl
       - echo 'file(DOWNLOAD https://prefix.dev/ index.html TLS_VERIFY ON STATUS status)' > download.cmake
       - echo 'list(GET status 0 code)' >> download.cmake

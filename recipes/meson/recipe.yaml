@@ -14,13 +14,15 @@ source:
   sha256: 930bc7542cbd9f57009e182fd014eba48cf1a0180a7b9006d2d32d8f168d8b02
 
 build:
-  number: 0
+  number: 1
   noarch: python
   script:
     # --no-deps
     # --no-index
     #       meson has no dependencies; never ask PyPI
     - python -m pip install meson-${{ version }}-py3-none-any.whl --no-deps --no-index
+    - mkdir -p "$PREFIX/etc/conda/activate.d"
+    - cp "$RECIPE_DIR/activate.sh" "$PREFIX/etc/conda/activate.d/${PKG_NAME}_activate.sh"
 
 requirements:
   host:
@@ -32,6 +34,7 @@ requirements:
 tests:
   - script:
       - meson --version
+      - "[[ $MESON_ARGS == *--wrap-mode=nofallback* ]]"
 
 about:
   homepage: https://mesonbuild.com/

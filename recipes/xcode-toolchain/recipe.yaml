@@ -18,13 +18,10 @@ build:
 tests:
   - script:
       - "[[ $LDFLAGS == *-headerpad_max_install_names* ]]"
-      - "[[ $MESON_ARGS == *--wrap-mode=nofallback* ]]"
-      - "[[ $CMAKE_ARGS == *-DCMAKE_IGNORE_PREFIX_PATH=/opt/homebrew* ]]"
 
 about:
   summary: Build flags for Xcode's clang
   description: |
     Build flags, resolved from compiler('c') and compiler('cxx'):
-    CFLAGS, CMAKE_ARGS, CPPFLAGS, CXXFLAGS, MESON_ARGS, OBJCFLAGS,
-    OBJCXXFLAGS and LDFLAGS.
+    CFLAGS, CPPFLAGS, CXXFLAGS, OBJCFLAGS, OBJCXXFLAGS and LDFLAGS.
   license: GPL-2.0-or-later

@@ -1,0 +1,95 @@
+# SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+context:
+  version: "0.10.28"
+  cargo_version: "0.101.0"  # the cargo crate it's built on, part of the crate's version
+
+package:
+  name: cargo-c
+  version: ${{ version }}
+
+source:
+  # only the crate has Cargo.lock
+  url: https://static.crates.io/crates/cargo-c/cargo-c-${{ version }}%2Bcargo-${{ cargo_version }}.crate
+  sha256: 489d4becd9fa75bf5b50af47267c88d2dcc6206a2850dc1f4f59d5e37d11e9c1
+
+build:
+  number: 0
+  script:
+    # rattler-build doesn't recognize .crate (a .tar.gz) as an archive
+    - tar -xzf ./*.crate --strip-components=1
+    # OPENSSL_DIR
+    #       openssl-sys looks for Homebrew's openssl before asking pkg-config
+    - export OPENSSL_DIR="$PREFIX"
+    # --locked
+    #       exactly the crates (versions and checksums) in Cargo.lock
+    # --target-dir
+    #       shared by all three steps, so nothing is compiled twice
+    - cargo build --release --locked --target-dir target
+    - cargo test --release --locked --target-dir target
+    - cargo install --path . --root "$PREFIX" --locked --offline --target-dir target
+    # cargo install's bookkeeping, we can't have that persisted here
+    - rm "$PREFIX/.crates.toml" "$PREFIX/.crates2.json"
+    - python "$RECIPE_DIR/collect-licenses.py" cargo-c "$RECIPE_DIR/licenses/fallback.txt"
+
+requirements:
+  build:
+    - ${{ compiler('c') }}  # C code of the -sys crates (libgit2, libssh2, sqlite)
+    - ${{ stdlib('c') }}
+    - rust
+    - pkgconf
+    - python  # collect-licenses.py
+  host:
+    - openssl
+    - zlib
+  run:
+    - rust
+
+tests:
+  - requirements:
+      run:
+        - pkgconf
+    script:
+      - cargo cbuild --version
+      # build and install a C library from a crate without dependencies,
+      # then call it from C
+      - mkdir -p hello/src
+      - |
+        cat > hello/Cargo.toml <<'EOT'
+        [package]
+        name = "hello"
+        version = "0.1.0"
+        edition = "2021"
+
+        [features]
+        capi = []  # cargo-c builds with this feature
+        EOT
+      # cbindgen writes a C++ header by default
+      - echo 'language = "C"' > hello/cbindgen.toml
+      - |
+        cat > hello/src/lib.rs <<'EOT'
+        #[no_mangle]
+        pub extern "C" fn hello_answer() -> i32 {
+            42
+        }
+        EOT
+      - cargo cinstall --manifest-path hello/Cargo.toml --release --offline --prefix "$PWD/inst"
+      - |
+        cat > test.c <<'EOT'
+        #include <hello.h>
+        int main(void)
+        {
+          return hello_answer() != 42;
+        }
+        EOT
+      - cc test.c $(PKG_CONFIG_PATH="$PWD/inst/lib/pkgconfig" pkg-config --cflags --libs hello) -Wl,-rpath,"$PWD/inst/lib" -o test
+      - ./test
+
+about:
+  homepage: https://github.com/lu-zero/cargo-c
+  summary: Build and install C-compatible libraries from Rust crates
+  license: MIT
+  license_file:
+    - LICENSE

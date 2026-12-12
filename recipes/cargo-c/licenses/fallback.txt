@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+# Crates whose published package has no license files; they're only in
+# the root of their upstream repository. Copied from there:
+#   objc2/
+#     https://github.com/madsmtm/objc2/blob/7ae07cf7fd238026137ace8e62f94a43cab4870a/LICENSE.md
+#     https://github.com/madsmtm/objc2/blob/7ae07cf7fd238026137ace8e62f94a43cab4870a/LICENSE-APACHE.txt
+#     https://github.com/madsmtm/objc2/blob/7ae07cf7fd238026137ace8e62f94a43cab4870a/LICENSE-MIT.txt
+#     https://github.com/madsmtm/objc2/blob/7ae07cf7fd238026137ace8e62f94a43cab4870a/LICENSE-ZLIB.txt
+#   defmt/
+#     https://github.com/knurling-rs/defmt/blob/372aff738777dc81240011202880323955c5cd5e/LICENSE-APACHE
+#     https://github.com/knurling-rs/defmt/blob/372aff738777dc81240011202880323955c5cd5e/LICENSE-MIT
+# collect-licenses.py uses a folder only for a crate without license files.
+#
+# <crate> <folder next to this file>
+block2 objc2
+defmt defmt
+dispatch2 objc2
+objc2 objc2
+objc2-core-foundation objc2
+objc2-encode objc2
+objc2-foundation objc2

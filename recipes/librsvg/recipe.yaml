@@ -17,7 +17,7 @@ source:
     - patches/0001-no-fontconfig-version-on-macos.patch
 
 build:
-  number: 0
+  number: 1
   script:
     # -Dintrospection=enabled
     #       fail if g-ir-scanner isn't found instead of silently building
@@ -36,6 +36,14 @@ build:
     # name (the library gets its name from cargo-c); rattler-build re-signs
     # the module when it relinks it after the build
     - install_name_tool -id @rpath/libpixbufloader_svg.so "$PREFIX/lib/gdk-pixbuf-2.0/2.10.0/loaders/libpixbufloader_svg.so"
+    # register the loader module in its own file in loaders.cache.d (since
+    # gdk-pixbuf since 2.44.8, build 1); the relocatable
+    # gdk-pixbuf-query-loaders writes the module's path relative to the
+    # environment, which gdk-pixbuf would resolve against the running
+    # program, so make it absolute again (rattler-build replaces $PREFIX
+    # with the environment's path on install)
+    - mkdir "$PREFIX/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache.d"
+    - gdk-pixbuf-query-loaders "$PREFIX/lib/gdk-pixbuf-2.0/2.10.0/loaders/libpixbufloader_svg.so" | sed "s|^\"lib/|\"$PREFIX/lib/|" > "$PREFIX/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache.d/librsvg.cache"
     # calls gdk-pixbuf-thumbnailer, which we don't build
     - rm -r "$PREFIX/share/thumbnailers"
     - collect-crate-licenses librsvg "$RECIPE_DIR/licenses/fallback.txt"
@@ -74,9 +82,9 @@ tests:
       # rsvg-convert renders it
       - rsvg-convert red.svg -o red.png
       - file red.png | grep -q 'PNG image data, 16 x 16'
-      # gdk-pixbuf loads it through the loader module, registered the way
-      # environments and app bundles do it
-      - gdk-pixbuf-query-loaders --update-cache
+      # gdk-pixbuf loads it through the loader module, registered in
+      # loaders.cache.d; the test program runs outside the environment's
+      # bin, like a program built in a workspace
       - |
         cat > test.c <<'EOT'
         #include <gdk-pixbuf/gdk-pixbuf.h>

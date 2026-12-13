@@ -1,0 +1,84 @@
+SPDX-FileCopyrightText: 2026 René de Hesselle <dehesselle@web.de>
+
+SPDX-License-Identifier: GPL-2.0-or-later
+
+Read loader caches from loaders.cache.d
+
+gdk-pixbuf finds loader modules through a single loaders.cache file,
+which each package that installs a loader would have to rewrite. In an
+environment of packages, two packages can't own the same file, and
+there are no install scripts to rebuild it (pixi discourages post-link
+scripts).
+
+After loaders.cache, also read every *.cache file in the
+loaders.cache.d folder next to it, in alphabetical order. Each loader
+package ships its own file there.
+
+--- a/gdk-pixbuf/gdk-pixbuf-io.c
++++ b/gdk-pixbuf/gdk-pixbuf-io.c
+@@ -696,6 +696,57 @@
+ #undef load_one_builtin_module
+ }
+
++#ifdef USE_GMODULE
++
++static gint
++compare_file_names (gconstpointer a,
++                    gconstpointer b)
++{
++        return strcmp (*(const char **) a, *(const char **) b);
++}
++
++/* Read every *.cache file in the loaders.cache.d folder next to
++ * @module_file, in alphabetical order. Each package that installs a
++ * loader module ships its own file there, so no two packages have to
++ * write the same loaders.cache. */
++static void
++gdk_pixbuf_io_init_module_dir (const char *module_file)
++{
++        char *parent, *dir_path;
++        GDir *dir;
++        GPtrArray *names;
++        const char *name;
++        guint i;
++
++        parent = g_path_get_dirname (module_file);
++        dir_path = g_build_filename (parent, "loaders.cache.d", NULL);
++        g_free (parent);
++
++        dir = g_dir_open (dir_path, 0, NULL);
++        if (dir == NULL) {
++                g_free (dir_path);
++                return;
++        }
++
++        names = g_ptr_array_new_with_free_func (g_free);
++        while ((name = g_dir_read_name (dir)) != NULL)
++                if (g_str_has_suffix (name, ".cache"))
++                        g_ptr_array_add (names, g_strdup (name));
++        g_dir_close (dir);
++        g_ptr_array_sort (names, compare_file_names);
++
++        for (i = 0; i < names->len; i++) {
++                char *path = g_build_filename (dir_path, g_ptr_array_index (names, i), NULL);
++                gdk_pixbuf_io_init_modules (path, NULL);
++                g_free (path);
++        }
++
++        g_ptr_array_unref (names);
++        g_free (dir_path);
++}
++
++#endif  /* USE_GMODULE */
++
+ static gboolean
+ gdk_pixbuf_io_init (void)
+ {
+@@ -704,6 +755,7 @@
+
+ 	module_file = gdk_pixbuf_get_module_file ();
+ 	gdk_pixbuf_io_init_modules (module_file, NULL);
++	gdk_pixbuf_io_init_module_dir (module_file);
+ 	g_free (module_file);
+ #endif
+

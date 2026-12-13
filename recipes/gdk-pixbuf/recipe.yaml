@@ -16,9 +16,10 @@ source:
   patches:
     - patches/0001-anonymous-mapping-in-readonly-test.patch
     - patches/0002-skip-crasher-png-on-macos.patch
+    - patches/0003-read-loaders-cache-d.patch
 
 build:
-  number: 0
+  number: 1
   script:
     # -Dpng=enabled -Djpeg=enabled -Dtiff=enabled
     #       fail if a library isn't found instead of silently building
@@ -39,10 +40,16 @@ build:
     #       the suite runs at build time, don't install it
     # -Dthumbnailer=disabled
     #       for freedesktop file managers; neither Finder nor GTK runs it
-    - meson setup build $MESON_ARGS -Dpng=enabled -Djpeg=enabled -Dtiff=enabled -Dglycin=disabled -Dbuiltin_loaders=all -Dintrospection=enabled -Dman=false -Dinstalled_tests=false -Dthumbnailer=disabled
+    # -Drelocatable=true
+    #       resolve relative module paths in a loader cache against the
+    #       program's folder plus "..", not the working directory; app
+    #       bundles list their loaders that way
+    - meson setup build $MESON_ARGS -Dpng=enabled -Djpeg=enabled -Dtiff=enabled -Dglycin=disabled -Dbuiltin_loaders=all -Dintrospection=enabled -Dman=false -Dinstalled_tests=false -Dthumbnailer=disabled -Drelocatable=true
     - meson compile -C build
     - meson test -C build --print-errorlogs
     - meson install -C build
+    - mkdir -p "$PREFIX/etc/conda/activate.d"
+    - cp "$RECIPE_DIR/activate.sh" "$PREFIX/etc/conda/activate.d/${PKG_NAME}_activate.sh"
 
 requirements:
   build:
@@ -51,9 +58,9 @@ requirements:
     - meson
     - ninja
     - pkgconf
-    - gettext  # msgfmt
+    - gettext # msgfmt
   host:
-    - gettext  # libintl
+    - gettext # libintl
     - glib
     - gobject-introspection
     - libjpeg-turbo
@@ -95,6 +102,37 @@ tests:
         EOT
       - cc test.c $(pkg-config --cflags --libs gdk-pixbuf-2.0) -Wl,-rpath,"$PREFIX/lib" -o test
       - ./test
+      # the activation script points gdk-pixbuf to the environment's cache
+      - test "$GDK_PIXBUF_MODULE_FILE" = "$PREFIX/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache"
+      # a format listed only in loaders.cache.d shows up (the entry is
+      # in gdk-pixbuf-query-loaders' format: module, name and details,
+      # MIME types, extensions, signature; the module is only opened
+      # when an image of that format is loaded)
+      - mkdir "$PREFIX/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache.d"
+      - |
+        cat > "$PREFIX/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache.d/test.cache" <<'EOT'
+        "/nonexistent/libpixbufloader_test.so"
+        "test" 0 "gdk-pixbuf" "Test format" "LGPL"
+        "image/x-test" ""
+        "test" ""
+        "TEST" "" 100
+
+        EOT
+      - |
+        cat > formats.c <<'EOT'
+        #include <gdk-pixbuf/gdk-pixbuf.h>
+        int main(void)
+        {
+          /* print the name of each format gdk-pixbuf knows */
+          GSList *formats = gdk_pixbuf_get_formats();
+          for (GSList *l = formats; l != NULL; l = l->next)
+            g_print("%s\n", gdk_pixbuf_format_get_name(l->data));
+          g_slist_free(formats);
+          return 0;
+        }
+        EOT
+      - cc formats.c $(pkg-config --cflags --libs gdk-pixbuf-2.0) -Wl,-rpath,"$PREFIX/lib" -o formats
+      - ./formats | grep -qx test
 
 about:
   homepage: https://gitlab.gnome.org/GNOME/gdk-pixbuf
